@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:fake": "API_URL=http://127.0.0.1:8001 vite --port 5174",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

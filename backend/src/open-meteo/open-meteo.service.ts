@@ -1,11 +1,10 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { describe } from './conditions.js';
 import { Place } from './place.js';
+import { readSettings } from './settings.js';
 import { SharedCache } from './shared-cache.js';
 import { Forecast, Weather } from './weather.js';
 
-const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
-const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const MAX_MATCHES = 5;
 // Open-Meteo also returns islands, parks and airports. Ask for more than are shown, so
 // enough are left once those are dropped.
@@ -71,18 +70,11 @@ interface ForecastResponse {
 @Injectable()
 export class OpenMeteoService {
   private readonly logger = new Logger(OpenMeteoService.name);
+  private readonly settings = readSettings();
 
   // Current conditions come from 15-minutely data, so asking more often gains little.
-  private readonly forecasts = new SharedCache<Forecast>({
-    freshMs: 15 * MINUTE,
-    fallbackMs: 3 * HOUR,
-    maxEntries: 1000,
-  });
-  private readonly searches = new SharedCache<Place[]>({
-    freshMs: 24 * HOUR,
-    fallbackMs: 24 * HOUR,
-    maxEntries: 1000,
-  });
+  private readonly forecasts = this.cache<Forecast>(15 * MINUTE, 3 * HOUR);
+  private readonly searches = this.cache<Place[]>(24 * HOUR, 24 * HOUR);
 
   /** Cities, towns and villages, with those of known population first. */
   async search(name: string): Promise<Place[]> {
@@ -101,9 +93,20 @@ export class OpenMeteoService {
     return { ...value, fetchedAt: new Date(fetchedAt).toISOString(), stale };
   }
 
+  /** Tests against the fake can shorten the cache, or turn it off with 0. */
+  private cache<T>(freshMs: number, fallbackMs: number) {
+    const { cacheMs = freshMs } = this.settings;
+    return new SharedCache<T>({
+      freshMs: cacheMs,
+      fallbackMs: cacheMs === 0 ? 0 : fallbackMs,
+      retryMs: Math.min(MINUTE, cacheMs),
+      maxEntries: 1000,
+    });
+  }
+
   private fetchPlaces(name: string): Promise<Place[]> {
     return this.get(
-      GEOCODING_URL,
+      this.settings.searchUrl,
       { name, count: SEARCH_COUNT },
       ({ results = [] }: GeocodingResponse) => {
         const towns = results.filter((match) => TOWN_CODES.has(match.feature_code ?? ''));
@@ -123,7 +126,7 @@ export class OpenMeteoService {
 
   private fetchForecast(latitude: number, longitude: number): Promise<Forecast> {
     return this.get(
-      FORECAST_URL,
+      this.settings.forecastUrl,
       {
         latitude,
         longitude,
