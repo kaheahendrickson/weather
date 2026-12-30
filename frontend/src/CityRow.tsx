@@ -1,12 +1,20 @@
-import { ChevronDownIcon, TrashIcon } from '@heroicons/react/20/solid'
+import { ChevronDownIcon, TrashIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
-import type { CityProps } from './CityCard'
+import { byKeyboard, type CityProps } from './CityCard'
 import { cityTime, percent, precipitationKind, regionLabel, temperature } from './format'
 import { Facts, isLikely, NextDays } from './WeatherDetails'
 import { WeatherIcon } from './WeatherIcon'
 
 /** Phone: one row per city, which opens in place for the details. */
-export function CityRow({ place, weather, unit, onRetry, onRemove }: CityProps) {
+export function CityRow(props: CityProps) {
+  return (
+    <div id={`place-${props.place.placeId}`} tabIndex={-1} className="w-place">
+      <Row {...props} />
+    </div>
+  )
+}
+
+function Row({ place, weather, unit, onRetry, onRemove }: CityProps) {
   const { data, failed, loading } = weather
 
   if (!data) {
@@ -20,6 +28,16 @@ export function CityRow({ place, weather, unit, onRetry, onRemove }: CityProps) 
         <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={loading}>
           {loading ? 'Trying' : 'Try again'}
         </button>
+        {onRemove && (
+          <button
+            type="button"
+            className="btn btn-tertiary btn-icon"
+            aria-label={`Remove ${place.name}`}
+            onClick={(event) => onRemove(byKeyboard(event))}
+          >
+            <XMarkIcon className="icon" />
+          </button>
+        )}
       </div>
     ) : (
       <Placeholder name={place.name} />
@@ -71,7 +89,7 @@ export function CityRow({ place, weather, unit, onRetry, onRemove }: CityProps) 
           <button
             type="button"
             className="btn btn-tertiary btn-destructive btn-lg"
-            onClick={onRemove}
+            onClick={(event) => onRemove(byKeyboard(event))}
           >
             <TrashIcon className="icon" />
             Remove {place.name}

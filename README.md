@@ -81,7 +81,8 @@ and 503 when the backend is holding back calls to it.
 - **One weather request per city.** A failure affects one card and not the page. If a refresh
   fails, the card keeps its last data and says it is out of date. The trade-off is more
   requests than Open-Meteo's multi-location call would need.
-- **Undo.** Removing one of your own cities can be undone, which puts it back in the same place.
+- **Undo.** Removing your own cities can be undone, which puts them back in the same place. One Undo
+  covers every city removed since its message appeared.
 - **Two layouts.** Desktop shows a card per city. Below 640px, each city is a row that opens in
   place, and adding a city has its own screen. Both share the same state and data code.
 - **Shared cache.** The backend keeps each city's weather in memory for 15 minutes and gives
