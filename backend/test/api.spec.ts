@@ -38,6 +38,23 @@ const PLACES: Record<string, object[]> = {
     town(1, 'Missouri', { population: 166_810 }),
     town(2, 'Illinois', { population: 116_565 }),
   ],
+  'New York': [
+    town(20, 'New York', { name: 'New York', population: 8_804_190 }),
+    town(21, 'Nebraska', { name: 'York', population: 7_864 }),
+    town(22, 'Indiana', { name: 'Florence', population: 80 }),
+    town(23, 'Minnesota', { name: 'New York Mills', population: 1_199 }),
+  ],
+  nyc: [
+    town(20, 'New York', { name: 'New York', population: 8_804_190 }),
+    town(24, 'Dalarna', { name: 'Nyckelby' }),
+    town(25, 'Skåne', { name: 'Lund' }),
+  ],
+  '96813': [town(12, 'Hawaii', { name: 'Honolulu' }), town(26, 'Hawaii', { name: 'Nuuanu' })],
+  'sao paulo, brazil': [
+    town(27, 'São Paulo', { name: 'São Paulo', population: 11_451_245 }),
+    town(28, 'Amazonas', { name: 'São Paulo de Olivença' }),
+    town(29, 'Bahia', { name: 'Itabuna' }),
+  ],
   Honolulu: [
     town(10, 'Island', { feature_code: 'ISL', population: 40 }),
     town(11, 'Small'),
@@ -127,6 +144,16 @@ test('the API cannot change the featured cities', async () => {
 test('suggests only towns, with known populations first', async () => {
   const { body } = await api().get('/api/cities').query({ q: 'Honolulu' }).expect(200);
   expect(body.map((place: { placeId: number }) => place.placeId)).toEqual([12, 16, 11, 15, 17]);
+});
+
+test.each([
+  ['New York', [20, 23]],
+  ['nyc', [20, 24]],
+  ['96813', [12, 26]],
+  ['sao paulo, brazil', [27, 28]],
+])('leaves out unrelated places for %s', async (q, expected) => {
+  const { body } = await api().get('/api/cities').query({ q }).expect(200);
+  expect(body.map((place: { placeId: number }) => place.placeId)).toEqual(expected);
 });
 
 test('opens a database written by the first version', async () => {

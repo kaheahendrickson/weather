@@ -34,6 +34,28 @@ const TIMEOUT_MS = 5_000;
 // About a kilometre, finer than most forecast models. Nearby coordinates share one copy.
 export const round = (degrees: number) => Math.round(degrees * 100) / 100;
 
+/** Lowercase, without accents or punctuation, so "St. Louis" and "são paulo" compare well. */
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/**
+ * Open-Meteo also matches old and foreign names, so "New York" finds Florence, Indiana. Keeps the
+ * top match, which is how "NYC" finds New York, and otherwise only names with the searched words.
+ * When no name has them, as for a postcode, everything is kept.
+ */
+function relevant(query: string, matches: GeocodingMatch[]): GeocodingMatch[] {
+  // "Paris, France" is matched as "Paris".
+  const words = plain(query.split(',')[0]!);
+  const named = (match: GeocodingMatch) => ` ${plain(match.name)}`.includes(` ${words}`);
+  if (!words || !matches.some(named)) return matches;
+  return matches.filter((match, index) => index === 0 || named(match));
+}
+
 export type Coordinates = Pick<Place, 'latitude' | 'longitude'>;
 
 const MINUTE = 60_000;
@@ -126,7 +148,7 @@ export class OpenMeteoService {
         const towns = results.filter((match) => TOWN_CODES.has(match.feature_code ?? ''));
         // The sort is stable, so Open-Meteo's order is kept within each group.
         towns.sort((a, b) => Number(!a.population) - Number(!b.population));
-        return towns.slice(0, MAX_MATCHES).map((match) => ({
+        return relevant(name, towns).slice(0, MAX_MATCHES).map((match) => ({
           placeId: match.id,
           name: match.name,
           region: match.admin1 ?? null,
