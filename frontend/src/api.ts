@@ -16,6 +16,7 @@ export interface Weather {
   fetchedAt: string
   /** Due for a refresh, but Open-Meteo didn't answer the backend. */
   stale: boolean
+  utcOffsetSeconds: number
   current: {
     time: string
     temperature: number | null
@@ -33,6 +34,7 @@ export interface Weather {
     high: number | null
     low: number | null
     precipitationChance: number | null
+    precipitationKind: 'rain' | 'snow'
   }[]
 }
 

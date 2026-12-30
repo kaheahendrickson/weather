@@ -31,7 +31,9 @@ function dayAt(latitude, longitude, date) {
     high,
     low,
     code: codes[Math.floor(pick('code') * codes.length)],
-    chance: Math.round(wet ? 50 + 50 * pick('chance') : 30 * pick('chance')),
+    cloud: Math.round(100 * pick('cloud')),
+    // Now and then a wet code with a small chance, which real forecasts have for a brief drizzle.
+    chance: Math.round(wet && pick('brief') >= 0.25 ? 50 + 50 * pick('chance') : 30 * pick('chance')),
   };
 }
 
@@ -48,6 +50,7 @@ const DAILY = {
   temperature_2m_max: ['°C', ({ high }) => high],
   temperature_2m_min: ['°C', ({ low }) => low],
   precipitation_probability_max: ['%', ({ chance }) => chance],
+  cloud_cover_mean: ['%', ({ cloud }) => cloud],
 };
 
 /** Fields the fake doesn't have, so a new one in the app fails loudly here. */

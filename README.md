@@ -89,6 +89,11 @@ and 503 when the backend is holding back calls to it.
   at the same moment share one call. If Open-Meteo is down, a copy up to 3 hours old is shown and
   marked as out of date. Searches are kept for 24 hours. A restart empties the cache, and each
   server process would have its own.
+- **Staying current.** An open page asks for new weather every 15 minutes while it is visible, and
+  every 5 minutes for a city that couldn't be refreshed. After a failure, the backend asks
+  Open-Meteo again after 10 seconds at the earliest, or later when it has paused its calls.
+- **Daily icons.** Open-Meteo's code for a day is its most severe moment. When rain or snow is less
+  than 20% likely, the icon shows the day's cloud cover instead.
 - **Units.** The API is metric. The °F/°C switch converts in the browser and is remembered there.
   It starts on °F for US English browsers and °C for others.
 
@@ -100,7 +105,7 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | Limit | Value |
 | --- | --- |
 | All calls to Open-Meteo | 480 a minute, 4,000 an hour, 8,000 a day |
-| Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 3,000 a day each |
+| Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 2,800 a day each |
 | Searches per visitor | 40 a minute, 200 an hour, 1,000 a day |
 | Weather for own cities, per visitor | 120 a minute, 600 an hour, 1,000 a day |
 | Any other route per visitor | 120 a minute, 2,000 an hour, 10,000 a day |
@@ -108,6 +113,7 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | Calls to Open-Meteo at once | 10, with 40 more waiting, 5 seconds each |
 
 - The shares leave enough for the featured cities, so they keep updating when the rest is used up.
+- A forecast counts as 1.1 calls, because it asks for 11 variables and Open-Meteo counts each 10 as one.
 - Calls are counted in SQLite, so a restart doesn't reset them. Limits per visitor are in memory.
 - When calls run out, weather up to 3 hours old is shown and marked as out of date.
 - After Open-Meteo answers 429, calls stop for a minute, doubling each time up to an hour, or for as

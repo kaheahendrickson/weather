@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { AddCity } from './AddCity'
 import { CityCard } from './CityCard'
 import { CityRow } from './CityRow'
-import { clockTime, type Unit } from './format'
+import { updatedTime, type Unit } from './format'
 import { PhoneAddCity } from './PhoneAddCity'
 import { useCities, type Spotlight, type Toast } from './useCities'
 
@@ -85,7 +85,7 @@ export default function App() {
   const savedPlaceIds = new Set([...own, ...featured].map((city) => city.place.placeId))
   let status = ''
   if (loading) status = 'Getting weather'
-  else if (hasCities && app.updatedAt) status = `Updated ${clockTime(app.updatedAt)}`
+  else if (hasCities && app.updatedAt) status = `Updated ${updatedTime(app.updatedAt, app.now)}`
 
   const toast = app.toast && (
     <ToastMessage toast={app.toast} onUndo={app.undoRemove} onDismiss={app.dismissToast} />
@@ -158,7 +158,8 @@ export default function App() {
                     place={place}
                     weather={weather}
                     unit={unit}
-                    onRetry={() => void app.loadWeather(place)}
+                    now={app.now}
+                    onRetry={() => app.retry(place)}
                     onRemove={app.remover(place)}
                   />
                 )
