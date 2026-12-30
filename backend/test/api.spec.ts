@@ -9,6 +9,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { SharedCache } from '../src/open-meteo/shared-cache.js';
 
 const CHICAGO = {
   id: 4887398,
@@ -232,4 +233,108 @@ test.each<[string, () => Response]>([
 
 test('answers 404 for the weather of an unsaved city', async () => {
   await api().get('/api/locations/123/weather').expect(404);
+});
+
+describe('shared weather cache', () => {
+  const MINUTE = 60_000;
+  const START = Date.parse('2026-01-05T15:00:00Z');
+  const at = (minutes: number) => vi.setSystemTime(START + minutes * MINUTE);
+  const down = () => new Response('', { status: 503 });
+  let url: string;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at(0);
+    url = `/api/locations/${(await add({ query: 'Chicago' })).body.id}/weather`;
+    upstream.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('serves the same copy for 15 minutes, then fetches a new one', async () => {
+    const first = (await api().get(url).expect(200)).body;
+    expect(first).toMatchObject({ fetchedAt: '2026-01-05T15:00:00.000Z', stale: false });
+    at(14.9);
+    expect((await api().get(url)).body).toEqual(first);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    at(15);
+    expect((await api().get(url)).body.fetchedAt).toBe('2026-01-05T15:15:00.000Z');
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  test('requests at the same moment share one call', async () => {
+    let answer!: () => void;
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    upstream.mockImplementationOnce(async () => {
+      await waiting;
+      return Response.json(FORECAST);
+    });
+    const requests = Promise.all([1, 2, 3].map(() => api().get(url).expect(200)));
+    await vi.waitFor(() => expect(upstream).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    answer();
+    await requests;
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  test('each city has its own copy', async () => {
+    const other = (await add({ query: 'Springfield' })).body.id;
+    upstream.mockClear();
+    await api().get(url);
+    await api().get(`/api/locations/${other}/weather`);
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  test('falls back to an older copy, and retries after a minute', async () => {
+    await api().get(url);
+    forecast = down;
+    at(20);
+    const { body } = await api().get(url).expect(200);
+    expect(body).toMatchObject({ fetchedAt: '2026-01-05T15:00:00.000Z', stale: true });
+    at(20.5);
+    expect((await api().get(url)).body.stale).toBe(true);
+    expect(upstream).toHaveBeenCalledTimes(2);
+
+    forecast = () => Response.json(FORECAST);
+    at(21);
+    expect((await api().get(url)).body).toMatchObject({
+      fetchedAt: '2026-01-05T15:21:00.000Z',
+      stale: false,
+    });
+  });
+
+  test('does not serve a copy that is 3 hours old', async () => {
+    await api().get(url);
+    forecast = down;
+    at(180);
+    await api().get(url).expect(502);
+  });
+
+  test('does not remember a failure when there is no copy', async () => {
+    forecast = down;
+    await api().get(url).expect(502);
+    forecast = () => Response.json(FORECAST);
+    await api().get(url).expect(200);
+  });
+
+  test('reuses a search for a day, also when a suggestion is added', async () => {
+    const search = () => api().get('/api/cities').query({ q: 'Springfield' }).expect(200);
+    await search();
+    await search();
+    await add({ query: 'springfield', placeId: 2 }).expect(201);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    at(24 * 60);
+    await search();
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+});
+
+test('the cache drops the least recently used entry when it is full', async () => {
+  const cache = new SharedCache<string>({ freshMs: 60_000, fallbackMs: 60_000, maxEntries: 2 });
+  const load = vi.fn(async () => 'value');
+  for (const key of ['a', 'b', 'a', 'c', 'a']) await cache.get(key, load);
+  expect(load).toHaveBeenCalledTimes(3);
+  await cache.get('b', load);
+  expect(load).toHaveBeenCalledTimes(4);
 });

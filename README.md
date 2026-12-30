@@ -42,7 +42,7 @@ npm test
 | `POST /api/locations` | Save a city: `{"query": "Chicago"}`, plus an optional `placeId` to pick a specific match |
 | `DELETE /api/locations/{id}` | Remove a city |
 | `POST /api/locations/{id}/restore` | Undo the latest removal |
-| `GET /api/locations/{id}/weather` | Current weather and forecast for a saved city |
+| `GET /api/locations/{id}/weather` | Current weather and forecast for a saved city, with `fetchedAt` and `stale` |
 
 Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 404 for no match,
 409 for a city already saved, and 502 when Open-Meteo is down or sends something unusable.
@@ -66,7 +66,12 @@ Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input,
   Only the latest removal is kept.
 - **Two layouts.** Desktop shows a card per city. Below 640px, each city is a row that opens in
   place, and adding a city has its own screen. Both share the same state and data code.
-- **No caching.** Refresh always asks Open-Meteo for new data.
+- **Shared cache.** The backend keeps each city's weather in memory for 15 minutes and gives
+  everyone the same copy, so Open-Meteo gets at most one call per city in that time. Current
+  conditions come from 15-minutely data, so Refresh returns the same copy until then. Requests
+  at the same moment share one call. If Open-Meteo is down, a copy up to 3 hours old is shown and
+  marked as out of date. Searches are kept for 24 hours. A restart empties the cache, and each
+  server process would have its own.
 - **Units.** The API is metric. The °F/°C switch converts in the browser and is remembered there.
   It starts on °F for US English browsers and °C for others.
 

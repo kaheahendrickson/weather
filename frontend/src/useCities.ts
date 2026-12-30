@@ -35,7 +35,6 @@ export function useCities() {
   const [locations, setLocations] = useState<SavedLocation[] | null>(null)
   const [listFailed, setListFailed] = useState(false)
   const [weather, setWeather] = useState<Record<number, WeatherState>>({})
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
 
   useEffect(() => {
@@ -50,8 +49,8 @@ export function useCities() {
       setWeather((all) => ({ ...all, [id]: { ...all[id], ...state } }))
     update({ loading: true })
     try {
-      update({ loading: false, data: await getWeather(id), failed: false })
-      setUpdatedAt(new Date())
+      const data = await getWeather(id)
+      update({ loading: false, data, failed: data.stale })
     } catch {
       update({ loading: false, failed: true })
     }
@@ -110,10 +109,16 @@ export function useCities() {
       weather: weather[location.id] ?? { loading: true },
     })) ?? null
 
+  // Cities can be fetched at different times. The oldest is true for all of them. Those
+  // that couldn't be refreshed show their own time.
+  const fetchTimes = (cities ?? []).flatMap(({ weather: { data, failed } }) =>
+    data && !failed ? [Date.parse(data.fetchedAt)] : [],
+  )
+
   return {
     cities,
     listFailed,
-    updatedAt,
+    updatedAt: fetchTimes.length > 0 ? new Date(Math.min(...fetchTimes)) : null,
     loading: cities?.some((city) => city.weather.loading) ?? !listFailed,
     toast,
     dismissToast: () => setToast(null),
