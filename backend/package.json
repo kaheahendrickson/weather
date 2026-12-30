@@ -8,7 +8,6 @@
     "start:dev": "nest start --watch",
     "start:fake": "PORT=8001 WEATHER_DB=fake.db LIMITS=${LIMITS:-off} OPEN_METEO_URL=${OPEN_METEO_URL:-http://127.0.0.1:8100} WEATHER_CACHE_SECONDS=${WEATHER_CACHE_SECONDS:-0} nest start",
     "featured": "node dist/featured",
-    "start:fake": "PORT=8001 WEATHER_DB=fake.db OPEN_METEO_URL=${OPEN_METEO_URL:-http://127.0.0.1:8100} WEATHER_CACHE_SECONDS=${WEATHER_CACHE_SECONDS:-0} nest start",
     "start:observed": "nest build && PORT=8001 WEATHER_DB=fake.db LIMITS=${LIMITS:-off} OPEN_METEO_URL=${OPEN_METEO_URL:-http://127.0.0.1:8100} WEATHER_CACHE_SECONDS=${WEATHER_CACHE_SECONDS:-10} OTEL_SERVICE_NAME=weather-api OTEL_NODE_RESOURCE_DETECTORS=env OTEL_RESOURCE_ATTRIBUTES=service.instance.id=local OTEL_TRACES_SAMPLER=parentbased_traceidratio OTEL_TRACES_SAMPLER_ARG=${TRACE_SHARE:-0} node --import ./dist/telemetry.js dist/main",
     "start:prod": "node dist/main",
     "test": "vitest run"
