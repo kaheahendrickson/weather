@@ -32,6 +32,7 @@ function dayAt(latitude, longitude, date) {
     low,
     code: codes[Math.floor(pick('code') * codes.length)],
     cloud: Math.round(100 * pick('cloud')),
+    peak: Math.floor(24 * pick('peak')),
     // Now and then a wet code with a small chance, which real forecasts have for a brief drizzle.
     chance: Math.round(wet && pick('brief') >= 0.25 ? 50 + 50 * pick('chance') : 30 * pick('chance')),
   };
@@ -52,14 +53,20 @@ const DAILY = {
   precipitation_probability_max: ['%', ({ chance }) => chance],
   cloud_cover_mean: ['%', ({ cloud }) => cloud],
 };
+const HOURLY = {
+  // The day's full chance at one hour, and less at the others.
+  precipitation_probability: ['%', ({ chance, peak }, hour, share) =>
+    hour === peak ? chance : Math.round(chance * share)],
+};
 
 /** Fields the fake doesn't have, so a new one in the app fails loudly here. */
-export const unknownFields = (current, daily) => [
+export const unknownFields = (current, daily, hourly) => [
   ...current.filter((field) => !Object.hasOwn(CURRENT, field)),
   ...daily.filter((field) => !Object.hasOwn(DAILY, field)),
+  ...hourly.filter((field) => !Object.hasOwn(HOURLY, field)),
 ];
 
-export function forecast({ latitude, longitude, current, daily, days, auto }, now = Date.now()) {
+export function forecast({ latitude, longitude, current, daily, hourly, days, auto }, now = Date.now()) {
   const timezone = auto ? timezoneAt(latitude, longitude) : 'GMT';
   const time = localTime(now - (now % 900_000), timezone).slice(0, 16);
   const today = time.slice(0, 10);
@@ -78,6 +85,13 @@ export function forecast({ latitude, longitude, current, daily, days, auto }, no
     wind: round(35 * random(latitude, longitude, time, 'wind')),
   };
   const week = dates.map((date) => dayAt(latitude, longitude, date));
+
+  const hours = dates.flatMap((date, day) =>
+    Array.from({ length: 24 }, (_, hour) => ({
+      time: `${date}T${String(hour).padStart(2, '0')}:00`,
+      read: (read) => read(week[day], hour, random(latitude, longitude, date, hour, 'share')),
+    })),
+  );
 
   const fields = (names, table, value) =>
     Object.fromEntries(names.map((name) => [name, value(table[name])]));
@@ -98,6 +112,13 @@ export function forecast({ latitude, longitude, current, daily, days, auto }, no
     ...(daily.length && {
       daily_units: { time: 'iso8601', ...fields(daily, DAILY, unit) },
       daily: { time: dates, ...fields(daily, DAILY, ([, read]) => week.map(read)) },
+    }),
+    ...(hourly.length && {
+      hourly_units: { time: 'iso8601', ...fields(hourly, HOURLY, unit) },
+      hourly: {
+        time: hours.map(({ time }) => time),
+        ...fields(hourly, HOURLY, ([, read]) => hours.map((hour) => hour.read(read))),
+      },
     }),
   };
 }

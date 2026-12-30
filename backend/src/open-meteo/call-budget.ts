@@ -14,7 +14,7 @@ interface Allowance {
 // Open-Meteo's free limits are 600, 5,000 and 10,000. https://open-meteo.com/en/terms
 const TOTAL: Allowance = { minute: 480, hour: 4_000, day: 8_000 };
 // Searches and visitors' own cities can't use everything up. What is left is always enough for
-// the featured cities: 20 of them, every 15 minutes, take 1,920 requests a day, or 2,112 calls.
+// the featured cities: 20 of them, every 15 minutes, take 1,920 requests a day, or 2,304 calls.
 const SHARES: Partial<Record<Purpose, Allowance>> = {
   search: { minute: 180, hour: 1_500, day: 2_800 },
   visitor: { minute: 180, hour: 1_500, day: 2_800 },

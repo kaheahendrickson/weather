@@ -66,6 +66,8 @@ const PLACES: Record<string, object[]> = {
     ...[17, 18, 19].map((id) => town(id, 'Small')),
   ],
 };
+/** By hour from midnight. The rest are 5%. */
+const HOURLY_CHANCE: Record<number, number> = { 1: 90, 9: 60, 10: 40, 11: 30, 24: 20, 26: 70 };
 const FORECAST = {
   utc_offset_seconds: -21600,
   current: {
@@ -84,6 +86,13 @@ const FORECAST = {
     temperature_2m_min: [-8, -4],
     precipitation_probability_max: [90, null],
     cloud_cover_mean: [95, 80],
+  },
+  // Chicago's first two days. Each value is for the hour that ends then.
+  hourly: {
+    time: Array.from({ length: 48 }, (_, hour) =>
+      new Date(Date.UTC(2026, 0, 5, hour)).toISOString().slice(0, 16),
+    ),
+    precipitation_probability: Array.from({ length: 48 }, (_, hour) => HOURLY_CHANCE[hour] ?? 5),
   },
 };
 
@@ -302,6 +311,39 @@ describe('shared weather cache', () => {
     at(15);
     expect((await api().get(url)).body.fetchedAt).toBe('2026-01-05T15:15:00.000Z');
     expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  test('counts only the rest of today in the chance of rain, also in an older copy', async () => {
+    const chance = async () => (await api().get(url).expect(200)).body.daily[0].precipitationChance;
+    expect(await chance()).toBe(40);
+    forecast = down;
+    at(59.9);
+    expect(await chance()).toBe(40);
+    // It is 10:00, so the hour with 40% is over.
+    at(60);
+    expect(await chance()).toBe(30);
+    at(120);
+    // Only the hour up to midnight stands out, and tomorrow's 70% doesn't count.
+    expect(await chance()).toBe(20);
+  });
+
+  test('an older copy moves on to the new day at midnight', async () => {
+    at(14 * 60); // 23:00
+    const chance = async () => (await api().get(url).expect(200)).body.daily[0].precipitationChance;
+    expect(await chance()).toBe(20);
+    forecast = down;
+    at(15 * 60 + 30); // 0:30
+    expect(await chance()).toBe(70);
+  });
+
+  test('an unknown chance of rain stays unknown', async () => {
+    const hourly = {
+      time: FORECAST.hourly.time,
+      precipitation_probability: FORECAST.hourly.time.map(() => null),
+    };
+    forecast = () => Response.json({ ...FORECAST, hourly });
+    const { body } = await api().get(url).expect(200);
+    expect(body.daily[0].precipitationChance).toBeNull();
   });
 
   test('requests at the same moment share one call', async () => {

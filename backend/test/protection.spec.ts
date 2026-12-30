@@ -19,6 +19,7 @@ const MINUTE = 60_000;
 const START = Date.parse('2026-01-05T15:00:00Z');
 const at = (minutes: number) => vi.setSystemTime(START + minutes * MINUTE);
 const FORECAST = {
+  utc_offset_seconds: -21600,
   current: { time: '2026-01-05T09:15', is_day: 1 },
   daily: {
     time: ['2026-01-05'],
@@ -28,6 +29,7 @@ const FORECAST = {
     precipitation_probability_max: [0],
     cloud_cover_mean: [50],
   },
+  hourly: { time: ['2026-01-05T10:00'], precipitation_probability: [0] },
 };
 
 let app: INestApplication<App>;
@@ -243,7 +245,7 @@ describe('the budget for Open-Meteo calls', () => {
   test('counts what a forecast really costs', async () => {
     await weatherAt(1).expect(200);
     const { calls } = app.get(Database).prepare('SELECT calls FROM open_meteo_calls').get()!;
-    expect(calls).toBeCloseTo(1.1);
+    expect(calls).toBeCloseTo(1.2);
   });
 
   test('limits each hour', () => {

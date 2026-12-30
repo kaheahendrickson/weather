@@ -99,6 +99,8 @@ and 503 when the backend is holding back calls to it.
   Open-Meteo again after 10 seconds at the earliest, or later when it has paused its calls.
 - **Daily icons.** Open-Meteo's code for a day is its most severe moment. When rain or snow is less
   than 20% likely, the icon shows the day's cloud cover instead.
+- **Today's chance of rain.** Open-Meteo's chance for a day also covers the hours that have passed. For
+  today, the backend takes the highest of the hours still to come in the city, also from a saved copy.
 - **Units.** The API is metric. The °F/°C switch converts in the browser and is remembered there.
   It starts on °F for US English browsers and °C for others.
 
@@ -120,7 +122,7 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | Waiting for a call | 40, for up to 5 seconds. The featured cities have their own line and go first |
 
 - The shares leave enough for the featured cities, so they keep updating when the rest is used up.
-- A forecast counts as 1.1 calls, because it asks for 11 variables and Open-Meteo counts each 10 as one.
+- A forecast counts as 1.2 calls, because it asks for 12 variables and Open-Meteo counts each 10 as one.
 - Featured cities and saved copies never count as new forecasts, so a visitor who used theirs up still sees those.
 - Calls are counted in SQLite, so a restart doesn't reset them. Limits per visitor are in memory.
 - When calls run out, weather up to 3 hours old is shown and marked as out of date.
