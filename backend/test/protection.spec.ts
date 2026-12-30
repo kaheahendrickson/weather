@@ -135,6 +135,30 @@ describe('limits per visitor', () => {
     await search('2001:db8:0:1::1').expect(200);
   });
 
+  test('leave most new forecasts to other visitors', async () => {
+    await app.close();
+    vi.stubEnv('ORIGIN_SECRET', 'from-the-proxy');
+    vi.stubEnv('VISITOR_IP_HEADER', 'X-Visitor-Ip');
+    await start();
+    await addTown(1);
+    const visit = (ip: string, id: number) =>
+      weatherAt(id / 10).set({ 'x-origin-secret': 'from-the-proxy', 'x-visitor-ip': ip });
+
+    // A full list of 20 cities loads at once.
+    const list = await Promise.all(Array.from({ length: 20 }, (_, n) => visit('203.0.113.1', n + 10)));
+    expect(list.map(({ status }) => status)).toEqual(Array(20).fill(200));
+    for (let id = 30; id < 40; id++) await visit('203.0.113.1', id).expect(200);
+    const { body } = await visit('203.0.113.1', 40).expect(429);
+    expect(body.message).toContain('Too many requests');
+
+    // Saved copies and featured cities don't count, and nobody else is held up.
+    await visit('203.0.113.1', 10).expect(200);
+    await visit('203.0.113.1', 1).expect(200);
+    await visit('203.0.113.2', 40).expect(200);
+    at(1.1);
+    await visit('203.0.113.1', 41).expect(200);
+  });
+
   test('ignore an address the visitor made up', async () => {
     const search = (ip: string) =>
       api().get('/api/cities').query({ q: 'Town 1' }).set({ 'x-forwarded-for': ip });

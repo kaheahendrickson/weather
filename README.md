@@ -112,6 +112,7 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 2,800 a day each |
 | Searches per visitor | 40 a minute, 200 an hour, 1,000 a day |
 | Weather per visitor | 240 a minute, 1,200 an hour, 2,000 a day |
+| Of those, forecasts that no saved copy can answer | 30 a minute, 240 an hour, 800 a day |
 | Any other route per visitor | 120 a minute, 2,000 an hour, 10,000 a day |
 | Featured cities | 20 |
 | Calls to Open-Meteo at once | 10, of which 2 are only for the featured cities |
@@ -119,11 +120,13 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 
 - The shares leave enough for the featured cities, so they keep updating when the rest is used up.
 - A forecast counts as 1.1 calls, because it asks for 11 variables and Open-Meteo counts each 10 as one.
+- Featured cities and saved copies never count as new forecasts, so a visitor who used theirs up still sees those.
 - Calls are counted in SQLite, so a restart doesn't reset them. Limits per visitor are in memory.
 - When calls run out, weather up to 3 hours old is shown and marked as out of date.
 - After Open-Meteo answers 429, calls stop for a minute, doubling each time up to an hour, or for as
   long as it asks. After 5 outages in a row they stop for 30 seconds.
-- The numbers are starting points. They are in `call-budget.ts`, `gate.ts` and `visitor-limits.ts`.
+- The numbers are starting points. They are in `call-budget.ts`, `gate.ts`, `visitor-limits.ts` and
+  `visitor-limits.module.ts`.
 
 ## Deploy
 

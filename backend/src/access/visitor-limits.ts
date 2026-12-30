@@ -1,25 +1,8 @@
-import { Throttle, ThrottlerModule } from '@nestjs/throttler';
-import { readSettings } from '../open-meteo/settings.js';
+import { Throttle } from '@nestjs/throttler';
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
-// Limits per visitor address. Each route is counted on its own, in memory.
-export const VisitorLimitsModule = ThrottlerModule.forRootAsync({
-  useFactory: () => {
-    const { limits } = readSettings();
-    return {
-      throttlers: [
-        { name: 'minute', ttl: MINUTE, limit: 120 },
-        { name: 'hour', ttl: HOUR, limit: 2_000 },
-        { name: 'day', ttl: DAY, limit: 10_000 },
-      ],
-      skipIf: () => !limits,
-      errorMessage: 'Too many requests. Wait a few minutes, then try again.',
-    };
-  },
-});
+export const MINUTE = 60_000;
+export const HOUR = 60 * MINUTE;
+export const DAY = 24 * HOUR;
 
 /** Searches run while someone types, and most reach Open-Meteo. */
 export const SEARCH_LIMIT = Throttle({

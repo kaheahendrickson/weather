@@ -9,5 +9,6 @@ import { WeatherController } from './weather.controller.js';
   imports: [OpenMeteoModule],
   controllers: [LocationsController, WeatherController],
   providers: [LocationsService, LocationsRepository],
+  exports: [LocationsService],
 })
 export class LocationsModule {}

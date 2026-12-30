@@ -46,14 +46,22 @@ export class LocationsService {
   /** The weather of any place: a featured city, or one that a visitor keeps in their browser. */
   weather(place: Coordinates): Promise<Weather> {
     // Visitors can't use up the calls set aside for the featured cities by asking for the same ones.
-    const featured = this.locations
+    return this.openMeteo.forecast(place, this.isFeatured(place) ? 'featured' : 'visitor');
+  }
+
+  /** Whether this uses one of the calls to Open-Meteo that all visitors share. */
+  usesVisitorCall(place: Coordinates): boolean {
+    return this.openMeteo.needsCall(place) && !this.isFeatured(place);
+  }
+
+  private isFeatured(place: Coordinates): boolean {
+    return this.locations
       .findAll()
       .some(
         ({ latitude, longitude }) =>
           round(latitude) === round(place.latitude) &&
           round(longitude) === round(place.longitude),
       );
-    return this.openMeteo.forecast(place, featured ? 'featured' : 'visitor');
   }
 
   private checkRoom() {
