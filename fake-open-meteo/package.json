@@ -1,0 +1,13 @@
+{
+  "name": "fake-open-meteo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node main.js",
+    "load": "node load.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

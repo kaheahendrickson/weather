@@ -3,6 +3,8 @@ interface Options {
   freshMs: number;
   /** How old a copy may be and still stand in when loading a new one fails. */
   fallbackMs: number;
+  /** How long to wait after a failed load before asking again. */
+  retryMs: number;
   maxEntries: number;
 }
 
@@ -19,8 +21,6 @@ export interface Cached<T> {
   /** True when a newer copy was wanted but couldn't be loaded. */
   stale: boolean;
 }
-
-const RETRY_MS = 60_000;
 
 /** Keeps loaded values in memory and shares them, and any load in progress, between callers. */
 export class SharedCache<T> {
@@ -57,7 +57,7 @@ export class SharedCache<T> {
       const now = Date.now();
       const entry = this.entries.get(key);
       if (!entry || now - entry.fetchedAt >= this.options.fallbackMs) throw error;
-      entry.retryAt = now + RETRY_MS;
+      entry.retryAt = now + this.options.retryMs;
       return { ...entry, stale: true };
     }
   }

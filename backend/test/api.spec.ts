@@ -331,7 +331,7 @@ describe('shared weather cache', () => {
 });
 
 test('the cache drops the least recently used entry when it is full', async () => {
-  const cache = new SharedCache<string>({ freshMs: 60_000, fallbackMs: 60_000, maxEntries: 2 });
+  const cache = new SharedCache<string>({ freshMs: 60_000, fallbackMs: 60_000, retryMs: 0, maxEntries: 2 });
   const load = vi.fn(async () => 'value');
   for (const key of ['a', 'b', 'a', 'c', 'a']) await cache.get(key, load);
   expect(load).toHaveBeenCalledTimes(3);

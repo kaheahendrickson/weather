@@ -33,6 +33,9 @@ cd backend
 npm test
 ```
 
+**Stress and error tests** run against a [fake Open-Meteo](fake-open-meteo/README.md), with delays and
+outages you switch on while it runs.
+
 ## API
 
 | Method and path | What it does |
@@ -81,6 +84,7 @@ Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input,
 backend/src/cities/         search suggestions
 backend/src/locations/      saved cities: routes, rules and SQLite storage
 backend/src/open-meteo/     geocoding and forecast client
+fake-open-meteo/            stand-in for Open-Meteo, for stress and error tests
 frontend/src/useCities.ts   saved cities, their weather, and the actions on them
 frontend/src/App.tsx        page shell, and the choice between the two layouts
 frontend/src/groundwork/    design system: tokens, components, font (unmodified copy)
