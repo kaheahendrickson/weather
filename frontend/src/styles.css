@@ -93,3 +93,6 @@
 .w-ghosts.end { justify-items: end; }
 .w-now > .w-ghosts { flex: 1; }
 .w-phone .w-credit { padding: var(--space-4); }
+.w-list { display: grid; gap: var(--space-5); }
+.w-phone .w-list { display: block; }
+.w-list + .w-list { margin-top: var(--space-4); }

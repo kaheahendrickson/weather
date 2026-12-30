@@ -1,16 +1,14 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { DatabaseSync } from 'node:sqlite';
+import { Injectable } from '@nestjs/common';
+import { Database } from '../database.js';
 import { Place } from '../open-meteo/place.js';
 import { Location } from './location.js';
 
 const COLUMNS = 'id, place_id AS placeId, name, region, country, latitude, longitude';
 
-/** Saved locations in SQLite. The path is relative to the backend folder. */
+/** The featured cities, in SQLite. */
 @Injectable()
-export class LocationsRepository implements OnModuleDestroy {
-  private readonly db = new DatabaseSync(process.env.WEATHER_DB ?? 'weather.db');
-
-  constructor() {
+export class LocationsRepository {
+  constructor(private readonly db: Database) {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS locations (
         id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,36 +20,29 @@ export class LocationsRepository implements OnModuleDestroy {
         longitude REAL NOT NULL
       )
     `);
-    // Added after the first version, so older database files don't have it yet.
+    // An earlier version hid removed cities instead of deleting them.
     const columns = this.db.prepare('PRAGMA table_info(locations)').all();
-    if (!columns.some((column) => column.name === 'removed')) {
-      this.db.exec('ALTER TABLE locations ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
+    if (columns.some((column) => column.name === 'removed')) {
+      this.db.exec('DELETE FROM locations WHERE removed = 1');
     }
-  }
-
-  onModuleDestroy() {
-    this.db.close();
   }
 
   findAll(): Location[] {
     const rows = this.db
-      .prepare(`SELECT ${COLUMNS} FROM locations WHERE removed = 0 ORDER BY id`)
+      .prepare(`SELECT ${COLUMNS} FROM locations ORDER BY id`)
       .all();
     return rows as unknown as Location[];
   }
 
   findOne(id: number): Location | undefined {
     const row = this.db
-      .prepare(`SELECT ${COLUMNS} FROM locations WHERE id = ? AND removed = 0`)
+      .prepare(`SELECT ${COLUMNS} FROM locations WHERE id = ?`)
       .get(id);
     return row as unknown as Location | undefined;
   }
 
   /** Returns undefined when the place is already saved. */
   add(place: Place): Location | undefined {
-    this.db
-      .prepare('DELETE FROM locations WHERE place_id = ? AND removed = 1')
-      .run(place.placeId);
     const row = this.db
       .prepare(
         `INSERT INTO locations (place_id, name, region, country, latitude, longitude)
@@ -70,27 +61,8 @@ export class LocationsRepository implements OnModuleDestroy {
     return row as unknown as Location | undefined;
   }
 
-  /**
-   * Hides the city rather than deleting it, so it can be restored to the same place in
-   * the list. Only the latest removal is kept. Returns false when there was nothing to
-   * remove.
-   */
+  /** Returns false when there was nothing to remove. */
   remove(id: number): boolean {
-    const { changes } = this.db
-      .prepare('UPDATE locations SET removed = 1 WHERE id = ? AND removed = 0')
-      .run(id);
-    if (changes === 0) return false;
-    this.db.prepare('DELETE FROM locations WHERE removed = 1 AND id <> ?').run(id);
-    return true;
-  }
-
-  /** Returns undefined when the city isn't the latest one removed. */
-  restore(id: number): Location | undefined {
-    const row = this.db
-      .prepare(
-        `UPDATE locations SET removed = 0 WHERE id = ? AND removed = 1 RETURNING ${COLUMNS}`,
-      )
-      .get(id);
-    return row as unknown as Location | undefined;
+    return this.db.prepare('DELETE FROM locations WHERE id = ?').run(id).changes > 0;
   }
 }

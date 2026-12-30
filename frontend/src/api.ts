@@ -3,9 +3,12 @@ export interface Place {
   name: string
   region: string | null
   country: string | null
+  latitude: number
+  longitude: number
 }
 
-export interface SavedLocation extends Place {
+/** One of the featured cities, which everyone sees. */
+export interface FeaturedCity extends Place {
   id: number
 }
 
@@ -66,23 +69,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-export const searchCities = (query: string, signal: AbortSignal) =>
+export const searchCities = (query: string, signal?: AbortSignal) =>
   request<Place[]>(`/cities?q=${encodeURIComponent(query)}`, { signal })
 
-export const listLocations = () => request<SavedLocation[]>('/locations')
+export const listFeatured = () => request<FeaturedCity[]>('/locations')
 
-export const addLocation = (query: string, placeId?: number) =>
-  request<SavedLocation>('/locations', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, placeId }),
-  })
+export const getFeaturedWeather = (id: number) => request<Weather>(`/locations/${id}/weather`)
 
-export const removeLocation = (id: number) =>
-  request<void>(`/locations/${id}`, { method: 'DELETE' })
-
-/** Undoes the latest removal. */
-export const restoreLocation = (id: number) =>
-  request<SavedLocation>(`/locations/${id}/restore`, { method: 'POST' })
-
-export const getWeather = (id: number) => request<Weather>(`/locations/${id}/weather`)
+export const getWeather = ({ latitude, longitude }: Place) =>
+  request<Weather>(`/weather?latitude=${latitude}&longitude=${longitude}`)

@@ -11,7 +11,7 @@ interface Result {
 }
 
 /** The search text, its matches, and adding one. Used by both layouts. */
-export function useCitySearch(onAdd: (query: string, placeId?: number) => Promise<void>) {
+export function useCitySearch(onAdd: (query: string, place?: Place) => Promise<void>) {
   const [text, setText] = useState('')
   // A result remembers its query, so matches for older text are never offered.
   const [result, setResult] = useState<Result>({ query: '', places: [] })
@@ -47,7 +47,7 @@ export function useCitySearch(onAdd: (query: string, placeId?: number) => Promis
     setAdding(true)
     setError(null)
     try {
-      await onAdd(query, place?.placeId)
+      await onAdd(query, place)
       setText('')
       return true
     } catch (e) {

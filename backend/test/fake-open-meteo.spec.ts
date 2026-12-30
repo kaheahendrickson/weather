@@ -10,6 +10,7 @@ import { App } from 'supertest/types.js';
 import { createFake } from '../../fake-open-meteo/server.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { LocationsService } from '../src/locations/locations.service.js';
 import { readSettings } from '../src/open-meteo/settings.js';
 
 let fake: Server;
@@ -26,8 +27,8 @@ async function start(cacheSeconds: string) {
 const api = () => request(app.getHttpServer());
 const control = (body: object) =>
   fetch(`${fakeUrl}/control`, { method: 'PATCH', body: JSON.stringify(body) });
-const add = async (query: string) =>
-  `/api/locations/${(await api().post('/api/locations').send({ query }).expect(201)).body.id}/weather`;
+const add = async (name: string) =>
+  `/api/locations/${(await app.get(LocationsService).add(name)).added.id}/weather`;
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
@@ -105,6 +106,8 @@ test('a short cache shows the out-of-date copy, then recovers', async () => {
 test('uses the real service by default, and never with a shortened cache', () => {
   expect(readSettings({}).forecastUrl).toBe('https://api.open-meteo.com/v1/forecast');
   expect(readSettings({}).cacheMs).toBeUndefined();
+  expect(readSettings({}).limits).toBe(true);
+  expect(() => readSettings({ LIMITS: 'off' })).toThrow('OPEN_METEO_URL');
   expect(() => readSettings({ WEATHER_CACHE_SECONDS: '0' })).toThrow('OPEN_METEO_URL');
   expect(() =>
     readSettings({ OPEN_METEO_URL: 'https://api.open-meteo.com', WEATHER_CACHE_SECONDS: '0' }),

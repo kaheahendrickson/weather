@@ -1,5 +1,7 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
+import { BusyException, CallBudget, Purpose } from './call-budget.js';
 import { describe } from './conditions.js';
+import { Gate, OutageError, RefusedError } from './gate.js';
 import { Place } from './place.js';
 import { readSettings } from './settings.js';
 import { SharedCache } from './shared-cache.js';
@@ -27,7 +29,12 @@ const TOWN_CODES = new Set([
   'STLMT',
 ]);
 const FORECAST_DAYS = 5;
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 5_000;
+
+// About a kilometre, finer than most forecast models. Nearby coordinates share one copy.
+export const round = (degrees: number) => Math.round(degrees * 100) / 100;
+
+export type Coordinates = Pick<Place, 'latitude' | 'longitude'>;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -71,10 +78,13 @@ interface ForecastResponse {
 export class OpenMeteoService {
   private readonly logger = new Logger(OpenMeteoService.name);
   private readonly settings = readSettings();
+  private readonly gate = new Gate(this.settings.limits);
 
   // Current conditions come from 15-minutely data, so asking more often gains little.
   private readonly forecasts = this.cache<Forecast>(15 * MINUTE, 3 * HOUR);
   private readonly searches = this.cache<Place[]>(24 * HOUR, 24 * HOUR);
+
+  constructor(private readonly budget: CallBudget) {}
 
   /** Cities, towns and villages, with those of known population first. */
   async search(name: string): Promise<Place[]> {
@@ -85,10 +95,12 @@ export class OpenMeteoService {
   }
 
   /** Everyone who saved the same city has the same coordinates, so they share one copy. */
-  async forecast(latitude: number, longitude: number): Promise<Weather> {
+  async forecast(place: Coordinates, purpose: Purpose): Promise<Weather> {
+    const latitude = round(place.latitude);
+    const longitude = round(place.longitude);
     const { value, fetchedAt, stale } = await this.forecasts.get(
       `${latitude},${longitude}`,
-      () => this.fetchForecast(latitude, longitude),
+      () => this.fetchForecast(latitude, longitude, purpose),
     );
     return { ...value, fetchedAt: new Date(fetchedAt).toISOString(), stale };
   }
@@ -106,6 +118,7 @@ export class OpenMeteoService {
 
   private fetchPlaces(name: string): Promise<Place[]> {
     return this.get(
+      'search',
       this.settings.searchUrl,
       { name, count: SEARCH_COUNT },
       ({ results = [] }: GeocodingResponse) => {
@@ -124,8 +137,13 @@ export class OpenMeteoService {
     );
   }
 
-  private fetchForecast(latitude: number, longitude: number): Promise<Forecast> {
+  private fetchForecast(
+    latitude: number,
+    longitude: number,
+    purpose: Purpose,
+  ): Promise<Forecast> {
     return this.get(
+      purpose,
       this.settings.forecastUrl,
       {
         latitude,
@@ -164,8 +182,9 @@ export class OpenMeteoService {
     );
   }
 
-  /** Any failure, including a response `convert` can't read, becomes a 502. */
+  /** Any failure, including a response `convert` can't read, becomes a 502 or 503. */
   private async get<Response, Result>(
+    purpose: Purpose,
     url: string,
     params: Record<string, string | number>,
     convert: (body: Response) => Result,
@@ -174,16 +193,40 @@ export class OpenMeteoService {
       Object.entries(params).map(([key, value]) => [key, String(value)]),
     );
     try {
-      const response = await fetch(`${url}?${query}`, {
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+      return await this.gate.run(async () => {
+        this.budget.spend(purpose);
+        return this.call(`${url}?${query}`, convert);
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return convert((await response.json()) as Response);
     } catch (error) {
+      if (error instanceof BusyException) throw error;
       this.logger.warn(`Request to ${url} failed: ${error}`);
       throw new BadGatewayException(
         'The weather service isn’t responding. Try again in a minute.',
       );
     }
   }
+
+  private async call<Response, Result>(
+    url: string,
+    convert: (body: Response) => Result,
+  ): Promise<Result> {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get('retry-after'));
+        throw new RefusedError(seconds > 0 ? seconds * 1000 : 0);
+      }
+      // Other 4xx are about this one request, so they don't count as an outage.
+      if (response.status >= 400 && response.status < 500) {
+        throw new BadRequestError(`HTTP ${response.status}`);
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return convert((await response.json()) as Response);
+    } catch (error) {
+      if (error instanceof RefusedError || error instanceof BadRequestError) throw error;
+      throw new OutageError(String(error));
+    }
+  }
 }
+
+class BadRequestError extends Error {}

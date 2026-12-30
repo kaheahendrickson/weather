@@ -51,7 +51,7 @@ A change names `search`, `forecast` or `all`, and leaves every setting it doesn'
 | Failure | What the app gets |
 | --- | --- |
 | `error` | An error status with a JSON body |
-| `hang` | No answer. The backend gives up after 10 seconds |
+| `hang` | No answer. The backend gives up after 5 seconds |
 | `disconnect` | A dropped connection |
 | `cut-off` | Half an answer, then a dropped connection |
 | `bad-json` | Status 200 with an HTML page |
@@ -76,9 +76,9 @@ internet. The fake weather itself needs no token.
 npm run load -- --cities 200 --users 100 --seconds 30
 ```
 
-It saves that many Testvilles in the backend, then has the users ask for their weather nonstop. It
+It searches for that many Testvilles, then has the users ask for their weather nonstop. It
 reports speed, answers and how many calls reached the fake. Set any delay or failure before or
-during the run, but keep search working while it saves the cities. With a token, set
+during the run, but keep search working while it finds the cities. With a token, set
 `CONTROL_TOKEN` here too.
 
 It first checks that the backend really uses this fake, and stops if not. Never aim a load test at
@@ -97,6 +97,17 @@ WEATHER_CACHE_SECONDS=10 npm run start:fake
 ```
 
 The backend refuses to start with this setting unless `OPEN_METEO_URL` points at a fake.
+
+## The backend's limits
+
+`start:fake` also turns off the backend's protections: the limits per visitor, the cap on calls to
+Open-Meteo, the pauses after failures and the 20-city maximum. To test them, turn them on:
+
+```sh
+LIMITS=on npm run start:fake
+```
+
+The load test needs them off.
 
 ## Tests
 
