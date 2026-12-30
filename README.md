@@ -41,6 +41,7 @@ npm test
 | `GET /api/locations` | Saved cities |
 | `POST /api/locations` | Save a city: `{"query": "Chicago"}`, plus an optional `placeId` to pick a specific match |
 | `DELETE /api/locations/{id}` | Remove a city |
+| `POST /api/locations/{id}/restore` | Undo the latest removal |
 | `GET /api/locations/{id}/weather` | Current weather and forecast for a saved city |
 
 Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 404 for no match,
@@ -59,8 +60,13 @@ Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input,
 - **One weather request per city.** A failure affects one card and not the page. If a refresh
   fails, the card keeps its last data and says it is out of date. The trade-off is more
   requests than Open-Meteo's multi-location call would need.
+- **Undo.** Removing a city hides its row, so undo puts it back in the same place in the list.
+  Only the latest removal is kept.
+- **Two layouts.** Desktop shows a card per city. Below 640px, each city is a row that opens in
+  place, and adding a city has its own screen. Both share the same state and data code.
 - **No caching.** Refresh always asks Open-Meteo for new data.
-- **Units.** The API is metric. The °C/°F switch converts in the browser and is remembered there.
+- **Units.** The API is metric. The °F/°C switch converts in the browser and is remembered there.
+  It starts on °F for US English browsers and °C for others.
 
 ## Layout
 
@@ -68,7 +74,8 @@ Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input,
 backend/src/cities/         search suggestions
 backend/src/locations/      saved cities: routes, rules and SQLite storage
 backend/src/open-meteo/     geocoding and forecast client
-frontend/src/App.tsx        state and page
+frontend/src/useCities.ts   saved cities, their weather, and the actions on them
+frontend/src/App.tsx        page shell, and the choice between the two layouts
 frontend/src/groundwork/    design system: tokens, components, font (unmodified copy)
 ```
 

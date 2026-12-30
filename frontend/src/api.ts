@@ -78,4 +78,8 @@ export const addLocation = (query: string, placeId?: number) =>
 export const removeLocation = (id: number) =>
   request<void>(`/locations/${id}`, { method: 'DELETE' })
 
+/** Undoes the latest removal. */
+export const restoreLocation = (id: number) =>
+  request<SavedLocation>(`/locations/${id}/restore`, { method: 'POST' })
+
 export const getWeather = (id: number) => request<Weather>(`/locations/${id}/weather`)

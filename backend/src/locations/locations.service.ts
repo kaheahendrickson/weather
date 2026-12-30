@@ -38,6 +38,14 @@ export class LocationsService {
     if (!this.locations.remove(id)) throw this.notSaved();
   }
 
+  restore(id: number): Location {
+    const restored = this.locations.restore(id);
+    if (!restored) {
+      throw new NotFoundException('That city can’t be brought back. Add it again.');
+    }
+    return restored;
+  }
+
   async weather(id: number): Promise<Weather> {
     const location = this.locations.findOne(id);
     if (!location) throw this.notSaved();

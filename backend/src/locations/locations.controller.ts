@@ -34,6 +34,13 @@ export class LocationsController {
     this.locations.remove(id);
   }
 
+  /** Undoes the latest removal. */
+  @Post(':id/restore')
+  @HttpCode(HttpStatus.OK)
+  restore(@Param('id', ParseIntPipe) id: number): Location {
+    return this.locations.restore(id);
+  }
+
   @Get(':id/weather')
   weather(@Param('id', ParseIntPipe) id: number): Promise<Weather> {
     return this.locations.weather(id);

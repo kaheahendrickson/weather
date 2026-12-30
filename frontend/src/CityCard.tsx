@@ -1,127 +1,131 @@
-import type { SavedLocation, Weather } from './api'
-import { localTime, percent, regionLabel, temperature, weekday, windSpeed, type Unit } from './format'
-import { Notice } from './Notice'
-import { WeatherIcon } from './WeatherIcon'
+import { ExclamationTriangleIcon as SmallWarningIcon } from '@heroicons/react/16/solid'
+import { ArrowPathIcon, XMarkIcon } from '@heroicons/react/20/solid'
+import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import type { Weather } from './api'
+import { cityTime, regionLabel, temperature, type Unit } from './format'
+import type { City } from './useCities'
+import { Facts, NextDays } from './WeatherDetails'
+import { WeatherTile } from './WeatherIcon'
 
-export interface WeatherState {
-  loading: boolean
-  /** Kept while refreshing and after a failed refresh, so the card never blanks. */
-  data?: Weather
-  error?: string
-}
-
-interface Props {
-  location: SavedLocation
-  weather: WeatherState
+export interface CityProps extends City {
   unit: Unit
-  removing: boolean
   onRetry: () => void
   onRemove: () => void
 }
 
-export function CityCard({ location, weather, unit, removing, onRetry, onRemove }: Props) {
-  const { data, error, loading } = weather
+/** Desktop: one card per city. */
+export function CityCard({ location, weather, unit, onRetry, onRemove }: CityProps) {
+  const { data, failed, loading } = weather
+  const problem = failed && !data
   return (
-    <article className="card city" aria-busy={loading}>
-      <header className="card-head">
-        <div>
-          <h2 className="title">{location.name}</h2>
-          <p className="tertiary">{regionLabel(location)}</p>
+    <article className={`card w-card ${problem ? 'has-problem' : ''}`} aria-busy={loading}>
+      <div className="w-card-head">
+        <div className="cell-stack">
+          <h2 className="title-group">{location.name}</h2>
+          <span className="tertiary">{regionLabel(location)}</span>
+          {data && !failed && (
+            <span className="tertiary detail num">{cityTime(data.current.time)}</span>
+          )}
+          {data && failed && (
+            <span className="w-stale detail" role="status">
+              <SmallWarningIcon className="icon icon-sm" />
+              <span>Couldn’t refresh. From {cityTime(data.current.time)}.</span>
+              <button type="button" className="link" onClick={onRetry} disabled={loading}>
+                {loading ? 'Trying' : 'Try again'}
+              </button>
+            </span>
+          )}
         </div>
         <button
           type="button"
-          className="btn btn-tertiary btn-sm btn-destructive"
-          onClick={onRemove}
-          disabled={removing}
+          className="btn btn-tertiary btn-sm btn-icon"
           aria-label={`Remove ${location.name}`}
+          onClick={onRemove}
         >
-          {removing ? 'Removing…' : 'Remove'}
+          <XMarkIcon className="icon" />
         </button>
-      </header>
+      </div>
 
-      {error && (
-        <Notice
-          tone={data ? 'warning' : 'danger'}
-          title={data ? 'This weather is out of date' : 'No weather to show'}
-          message={error}
-          onRetry={onRetry}
-          retrying={loading}
-        />
+      {data && <Forecast weather={data} unit={unit} />}
+      {!data && !failed && <Placeholder name={location.name} />}
+      {problem && (
+        <div className="w-problem" role="status">
+          <span className="icon-shape w-warn">
+            <ExclamationTriangleIcon className="icon icon-lg" />
+          </span>
+          <div className="cell-stack">
+            <p className="strong">No weather for {location.name} yet</p>
+            <p className="secondary">
+              The weather service didn’t answer. Your city is still saved.
+            </p>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={loading}>
+            <ArrowPathIcon className="icon" />
+            {loading ? 'Trying' : 'Try again'}
+          </button>
+        </div>
       )}
-      {!data && !error && <Placeholder name={location.name} />}
-      {data && <Details data={data} unit={unit} />}
     </article>
   )
 }
 
-function Details({ data: { current, daily }, unit }: { data: Weather; unit: Unit }) {
+function Forecast({ weather, unit }: { weather: Weather; unit: Unit }) {
+  const { current, daily } = weather
   return (
     <>
-      <div className="current">
-        <span className="icon-shape">
-          <WeatherIcon code={current.weatherCode} isDay={current.isDay} />
-        </span>
-        <p className="temperature">{temperature(current.temperature, unit)}</p>
-        <div>
-          <p className="strong">{current.description}</p>
-          <p className="secondary">Feels like {temperature(current.feelsLike, unit)}</p>
+      <div className="w-now">
+        <WeatherTile code={current.weatherCode} isDay={current.isDay} />
+        <span className="w-temp num">{temperature(current.temperature, unit)}</span>
+        <div className="cell-stack">
+          <span className="strong">{current.description}</span>
+          <span className="secondary num">
+            Feels like {temperature(current.feelsLike, unit)}
+          </span>
+          <span className="secondary num">
+            High {temperature(daily[0]?.high ?? null, unit)}, low{' '}
+            {temperature(daily[0]?.low ?? null, unit)}
+          </span>
         </div>
       </div>
-
-      <table className="forecast">
-        <thead className="sr-only">
-          <tr>
-            <th>Day</th>
-            <th>Conditions</th>
-            <th>High</th>
-            <th>Low</th>
-          </tr>
-        </thead>
-        <tbody>
-          {daily.map((day, index) => (
-            <tr key={day.date}>
-              <th scope="row">{index === 0 ? 'Today' : weekday(day.date)}</th>
-              <td>
-                <div className="day">
-                  <WeatherIcon code={day.weatherCode} />
-                  <div>
-                    <p>{day.description}</p>
-                    {day.precipitationChance !== null && (
-                      <p className="tertiary detail">
-                        {percent(day.precipitationChance)} precipitation
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </td>
-              <td className="num strong" title="High">
-                {temperature(day.high, unit)}
-              </td>
-              <td className="num tertiary" title="Low">
-                {temperature(day.low, unit)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <p className="tertiary detail">
-        Wind {windSpeed(current.windSpeed, unit)}, humidity {percent(current.humidity)}. As of{' '}
-        {localTime(current.time)} local time.
-      </p>
+      <Facts weather={weather} unit={unit} />
+      <NextDays weather={weather} unit={unit} />
     </>
   )
 }
 
-/** Matches the shape of Details, so nothing jumps when the weather arrives. */
+/** Matches the shape of Forecast, so nothing jumps when the weather arrives. */
 function Placeholder({ name }: { name: string }) {
   return (
-    <div className="placeholder" role="status">
-      <span className="sr-only">Loading weather for {name}</span>
-      <span className="ghost ghost-current" />
-      {[0, 1, 2, 3, 4].map((row) => (
-        <span key={row} className="ghost ghost-lg" />
-      ))}
-    </div>
+    <>
+      <span className="sr-only" role="status">
+        Getting weather for {name}
+      </span>
+      <div className="w-now">
+        <span className="ghost" style={{ width: 'var(--icon-shape)', height: 'var(--icon-shape)' }} />
+        <span className="ghost" style={{ width: '4.5rem', height: '3rem' }} />
+        <div className="w-ghosts">
+          <span className="ghost" style={{ width: '70%' }} />
+          <span className="ghost" style={{ width: '85%' }} />
+        </div>
+      </div>
+      <div className="w-facts">
+        {[0, 1, 2].map((fact) => (
+          <div key={fact} className="w-ghosts">
+            <span className="ghost" style={{ width: '70%' }} />
+            <span className="ghost" style={{ width: '45%' }} />
+          </div>
+        ))}
+      </div>
+      <div className="w-days">
+        {[0, 1, 2, 3].map((day) => (
+          <div key={day} className="w-day w-ghosts">
+            <span className="ghost" style={{ width: '2rem' }} />
+            <span className="ghost ghost-lg" style={{ width: '1.5rem' }} />
+            <span className="ghost" style={{ width: '3rem' }} />
+            <span className="ghost" style={{ width: '1.5rem' }} />
+          </div>
+        ))}
+      </div>
+    </>
   )
 }

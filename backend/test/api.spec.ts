@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -87,6 +88,51 @@ test('adds, lists and removes a city', async () => {
   await api().delete(url).expect(204);
   await api().get('/api/locations').expect(200, []);
   await api().delete(url).expect(404);
+});
+
+test('restores the latest removal to its old position', async () => {
+  const chicago = (await add({ query: 'Chicago' })).body;
+  const missouri = (await add({ query: 'Springfield' })).body;
+  const illinois = (await add({ query: 'Springfield', placeId: 2 })).body;
+
+  await api().delete(`/api/locations/${chicago.id}`).expect(204);
+  await api().get(`/api/locations/${chicago.id}/weather`).expect(404);
+  await api().post(`/api/locations/${chicago.id}/restore`).expect(200, chicago);
+  await api().get('/api/locations').expect(200, [chicago, missouri, illinois]);
+
+  // Only the latest removal can be undone, and only once.
+  await api().delete(`/api/locations/${chicago.id}`);
+  await api().delete(`/api/locations/${missouri.id}`);
+  await api().post(`/api/locations/${chicago.id}/restore`).expect(404);
+  await api().post(`/api/locations/${missouri.id}/restore`).expect(200);
+  await api().post(`/api/locations/${missouri.id}/restore`).expect(404);
+});
+
+test('a removed city can be added again', async () => {
+  const { id } = (await add({ query: 'Chicago' })).body;
+  await api().delete(`/api/locations/${id}`);
+  await add({ query: 'Chicago' }).expect(201);
+  const { body } = await api().get('/api/locations');
+  expect(body).toHaveLength(1);
+});
+
+test('opens a database written by the first version', async () => {
+  await app.close();
+  const path = join(folder, 'old.db');
+  const old = new DatabaseSync(path);
+  old.exec(`
+    CREATE TABLE locations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, place_id INTEGER NOT NULL UNIQUE,
+      name TEXT NOT NULL, region TEXT, country TEXT,
+      latitude REAL NOT NULL, longitude REAL NOT NULL
+    );
+    INSERT INTO locations VALUES (7, 1, 'Tokyo', 'Tokyo', 'Japan', 35.7, 139.7);
+  `);
+  old.close();
+  vi.stubEnv('WEATHER_DB', path);
+  await start();
+  const { body } = await api().get('/api/locations');
+  expect(body).toMatchObject([{ id: 7, name: 'Tokyo' }]);
 });
 
 test('keeps saved cities after a restart', async () => {

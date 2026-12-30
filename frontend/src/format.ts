@@ -1,4 +1,5 @@
 import type { Place } from './api'
+import { isSnow } from './WeatherIcon'
 
 export type Unit = 'C' | 'F'
 
@@ -14,8 +15,8 @@ export const regionLabel = (place: Place) =>
 export function temperature(celsius: number | null, unit: Unit) {
   if (celsius === null) return '–'
   const value = Math.round(unit === 'F' ? celsius * 1.8 + 32 : celsius)
-  // Adding 0 turns -0 into 0.
-  return `${value + 0}°`
+  // A real minus sign, because a hyphen between a high and a low reads as a range.
+  return `${value < 0 ? '−' : ''}${Math.abs(value)}°`
 }
 
 export function windSpeed(kmh: number | null, unit: Unit) {
@@ -26,10 +27,16 @@ export function windSpeed(kmh: number | null, unit: Unit) {
 export const percent = (value: number | null) =>
   value === null ? '–' : `${Math.round(value)}%`
 
+export const precipitationKind = (code: number | null) => (isSnow(code) ? 'snow' : 'rain')
+
+export const clockTime = (time: Date) =>
+  time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+
 // Open-Meteo sends times that are already local to the city, with no offset.
 // Reading and printing them as UTC keeps the browser's own time zone out of it.
-export const localTime = (iso: string) =>
-  new Date(`${iso}Z`).toLocaleTimeString([], {
+export const cityTime = (iso: string) =>
+  new Date(`${iso}Z`).toLocaleString([], {
+    weekday: 'short',
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'UTC',
