@@ -29,6 +29,23 @@ const TOWN_CODES = new Set([
   'STLMT',
 ]);
 const FORECAST_DAYS = 5;
+const CURRENT_FIELDS = [
+  'temperature_2m',
+  'apparent_temperature',
+  'relative_humidity_2m',
+  'wind_speed_10m',
+  'weather_code',
+  'is_day',
+];
+const DAILY_FIELDS = [
+  'weather_code',
+  'temperature_2m_max',
+  'temperature_2m_min',
+  'precipitation_probability_max',
+  'cloud_cover_mean',
+];
+// Open-Meteo counts more than 10 variables as more than one call: https://open-meteo.com/en/pricing
+const FORECAST_COST = Math.max(1, (CURRENT_FIELDS.length + DAILY_FIELDS.length) / 10);
 const TIMEOUT_MS = 5_000;
 
 // About a kilometre, finer than most forecast models. Nearby coordinates share one copy.
@@ -152,10 +169,8 @@ export class OpenMeteoService {
       {
         latitude,
         longitude,
-        current:
-          'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day',
-        daily:
-          'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,cloud_cover_mean',
+        current: CURRENT_FIELDS.join(),
+        daily: DAILY_FIELDS.join(),
         timezone: 'auto',
         forecast_days: FORECAST_DAYS,
       },
@@ -203,7 +218,7 @@ export class OpenMeteoService {
     );
     try {
       return await this.gate.run(async () => {
-        this.budget.spend(purpose);
+        this.budget.spend(purpose, purpose === 'search' ? 1 : FORECAST_COST);
         return this.call(`${url}?${query}`, convert);
       });
     } catch (error) {

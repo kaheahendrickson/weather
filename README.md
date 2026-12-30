@@ -105,7 +105,7 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | Limit | Value |
 | --- | --- |
 | All calls to Open-Meteo | 480 a minute, 4,000 an hour, 8,000 a day |
-| Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 3,000 a day each |
+| Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 2,800 a day each |
 | Searches per visitor | 40 a minute, 200 an hour, 1,000 a day |
 | Weather for own cities, per visitor | 120 a minute, 600 an hour, 1,000 a day |
 | Any other route per visitor | 120 a minute, 2,000 an hour, 10,000 a day |
@@ -113,6 +113,7 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | Calls to Open-Meteo at once | 10, with 40 more waiting, 5 seconds each |
 
 - The shares leave enough for the featured cities, so they keep updating when the rest is used up.
+- A forecast counts as 1.1 calls, because it asks for 11 variables and Open-Meteo counts each 10 as one.
 - Calls are counted in SQLite, so a restart doesn't reset them. Limits per visitor are in memory.
 - When calls run out, weather up to 3 hours old is shown and marked as out of date.
 - After Open-Meteo answers 429, calls stop for a minute, doubling each time up to an hour, or for as
