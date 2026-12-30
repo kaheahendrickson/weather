@@ -23,12 +23,28 @@ export interface City {
   weather: WeatherState
 }
 
-export interface Toast {
-  message: string
-  undo?: () => void
+interface Removed {
+  place: Place
+  index: number
 }
 
-const TOAST_MS = 10_000
+export interface Toast {
+  message: string
+  /** What Undo brings back, in the order it was removed. */
+  removed?: Removed[]
+  /** Set after a removal by keyboard, which leaves the focus on nothing. */
+  focusUndo?: boolean
+}
+
+/** A city to bring into view, because it was just added or brought back. */
+export interface Spotlight {
+  placeId: number
+}
+
+function removedMessage(removed: Removed[]) {
+  const names = removed.map(({ place }) => place.name)
+  return `${names.length > 2 ? `${names.length} cities` : names.join(' and ')} removed`
+}
 
 const isFeatured = (place: Place | FeaturedCity): place is FeaturedCity => 'id' in place
 
@@ -42,12 +58,7 @@ export function useCities() {
   const [own, setOwn] = useState<Place[]>(readOwnCities)
   const [weather, setWeather] = useState<Record<number, WeatherState>>({})
   const [toast, setToast] = useState<Toast | null>(null)
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), TOAST_MS)
-    return () => clearTimeout(timer)
-  }, [toast])
+  const [spotlight, setSpotlight] = useState<Spotlight | null>(null)
 
   // Each city loads on its own, so one failure doesn't take down the others.
   const loadWeather = useCallback(async (place: Place | FeaturedCity) => {
@@ -111,9 +122,10 @@ export function useCities() {
       }
       return [...places, place]
     })
+    setSpotlight({ placeId: place.placeId })
   }
 
-  function removeOwn(place: Place) {
+  function removeOwn(place: Place, byKeyboard: boolean) {
     let index = 0
     try {
       changeOwn((places) => {
@@ -124,19 +136,27 @@ export function useCities() {
       setToast({ message: errorMessage(error) })
       return
     }
-    const undo = () => {
-      setToast(null)
-      try {
-        changeOwn((places) => {
-          const back = places.some((own) => own.placeId === place.placeId)
-          if (back || places.length >= MAX_OWN_CITIES) return places
-          return [...places.slice(0, index), place, ...places.slice(index)]
-        })
-      } catch (error) {
-        setToast({ message: errorMessage(error) })
-      }
+    // The next city moves under the pointer, so a second one is easily removed by accident.
+    // Undo covers every removal since the message appeared.
+    const removed = [...(toast?.removed ?? []), { place, index }]
+    setToast({ message: removedMessage(removed), removed, focusUndo: byKeyboard })
+  }
+
+  function undoRemove(removed: Removed[]) {
+    setToast(null)
+    try {
+      changeOwn((places) =>
+        // Latest first, because each index is from the list as it was at that moment.
+        removed.reduceRight((list, { place, index }) => {
+          const back = list.some((own) => own.placeId === place.placeId)
+          if (back || list.length >= MAX_OWN_CITIES) return list
+          return [...list.slice(0, index), place, ...list.slice(index)]
+        }, places),
+      )
+      setSpotlight({ placeId: removed[0]!.place.placeId })
+    } catch (error) {
+      setToast({ message: errorMessage(error) })
     }
-    setToast({ message: `${place.name} removed`, undo })
   }
 
   const withWeather = (place: Place | FeaturedCity): City => ({
@@ -159,13 +179,16 @@ export function useCities() {
     updatedAt: fetchTimes.length > 0 ? new Date(Math.min(...fetchTimes)) : null,
     loading: !ready || cities.some((city) => city.weather.loading),
     toast,
-    dismissToast: () => setToast(null),
+    dismissToast: useCallback(() => setToast(null), []),
+    undoRemove,
+    spotlight,
+    clearSpotlight: useCallback(() => setSpotlight(null), []),
     loadFeatured,
     loadWeather,
     refresh: () => shown.forEach((place) => void loadWeather(place)),
     add,
     /** Undefined for a featured city, which visitors can't remove. */
     remover: (place: Place | FeaturedCity) =>
-      isFeatured(place) ? undefined : () => removeOwn(place),
+      isFeatured(place) ? undefined : (byKeyboard: boolean) => removeOwn(place, byKeyboard),
   }
 }

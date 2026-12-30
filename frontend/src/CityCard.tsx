@@ -1,6 +1,7 @@
 import { ExclamationTriangleIcon as SmallWarningIcon } from '@heroicons/react/16/solid'
 import { ArrowPathIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import type { MouseEvent } from 'react'
 import type { Weather } from './api'
 import { cityTime, regionLabel, temperature, type Unit } from './format'
 import type { City } from './useCities'
@@ -11,15 +12,23 @@ export interface CityProps extends City {
   unit: Unit
   onRetry: () => void
   /** Left out when this visitor can't remove the city. */
-  onRemove?: () => void
+  onRemove?: (byKeyboard: boolean) => void
 }
+
+/** A click from the keyboard has no click count. */
+export const byKeyboard = (event: MouseEvent) => event.detail === 0
 
 /** Desktop: one card per city. */
 export function CityCard({ place, weather, unit, onRetry, onRemove }: CityProps) {
   const { data, failed, loading } = weather
   const problem = failed && !data
   return (
-    <article className={`card w-card ${problem ? 'has-problem' : ''}`} aria-busy={loading}>
+    <article
+      id={`place-${place.placeId}`}
+      tabIndex={-1}
+      className={`card w-card ${problem ? 'has-problem' : ''}`}
+      aria-busy={loading}
+    >
       <div className="w-card-head">
         <div className="cell-stack">
           <h3 className="title-group">{place.name}</h3>
@@ -42,7 +51,7 @@ export function CityCard({ place, weather, unit, onRetry, onRemove }: CityProps)
             type="button"
             className="btn btn-tertiary btn-sm btn-icon"
             aria-label={`Remove ${place.name}`}
-            onClick={onRemove}
+            onClick={(event) => onRemove(byKeyboard(event))}
           >
             <XMarkIcon className="icon" />
           </button>

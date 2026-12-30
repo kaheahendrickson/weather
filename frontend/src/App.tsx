@@ -1,13 +1,15 @@
 import { ArrowPathIcon, CloudIcon, PlusIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { ExclamationTriangleIcon, MapPinIcon } from '@heroicons/react/24/outline'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AddCity } from './AddCity'
 import { CityCard } from './CityCard'
 import { CityRow } from './CityRow'
 import { clockTime, type Unit } from './format'
 import { PhoneAddCity } from './PhoneAddCity'
-import { useCities, type Toast } from './useCities'
+import { useCities, type Spotlight, type Toast } from './useCities'
 
+const TOAST_MS = 10_000
+const SPOTLIGHT_MS = 2_000
 const UNIT_KEY = 'weather-unit'
 const PHONE = window.matchMedia('(max-width: 639.98px)')
 
@@ -45,11 +47,33 @@ function useAddScreen() {
   }
 }
 
+/** Scrolls to a city that was just added or brought back, and highlights it for a moment. */
+function useSpotlight(spotlight: Spotlight | null, visible: boolean, onDone: () => void) {
+  useEffect(() => {
+    if (!spotlight || !visible) return
+    const city = document.getElementById(`place-${spotlight.placeId}`)
+    if (!city) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    city.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+    // The control that was used is gone. Someone still typing in the search field stays there.
+    if (document.activeElement === document.body) city.focus({ preventScroll: true })
+    city.classList.add('is-new')
+    const timer = setTimeout(onDone, SPOTLIGHT_MS)
+    return () => {
+      clearTimeout(timer)
+      city.classList.remove('is-new')
+    }
+  }, [spotlight, visible, onDone])
+}
+
 export default function App() {
   const app = useCities()
   const phone = usePhone()
   const addScreen = useAddScreen()
   const [unit, setUnit] = useState<Unit>(initialUnit)
+
+  const adding = phone && addScreen.open
+  useSpotlight(app.spotlight, !adding, app.clearSpotlight)
 
   function changeUnit(next: Unit) {
     setUnit(next)
@@ -63,9 +87,16 @@ export default function App() {
   if (loading) status = 'Getting weather'
   else if (hasCities && app.updatedAt) status = `Updated ${clockTime(app.updatedAt)}`
 
-  if (phone && addScreen.open) {
+  const toast = app.toast && (
+    <ToastMessage toast={app.toast} onUndo={app.undoRemove} onDismiss={app.dismissToast} />
+  )
+
+  if (adding) {
     return (
-      <PhoneAddCity savedPlaceIds={savedPlaceIds} onAdd={app.add} onClose={addScreen.close} />
+      <>
+        <PhoneAddCity savedPlaceIds={savedPlaceIds} onAdd={app.add} onClose={addScreen.close} />
+        {toast && <div className="w-phone">{toast}</div>}
+      </>
     )
   }
 
@@ -190,7 +221,7 @@ export default function App() {
         {content}
       </main>
       {phone && hasCities && <div className="w-foot">{addButton}</div>}
-      {app.toast && <ToastMessage toast={app.toast} onDismiss={app.dismissToast} />}
+      {toast}
     </div>
   )
 }
@@ -212,13 +243,48 @@ function Message({ icon, text, warning = false, children }: MessageProps) {
   )
 }
 
-function ToastMessage({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+interface ToastProps {
+  toast: Toast
+  onUndo: (removed: NonNullable<Toast['removed']>) => void
+  onDismiss: () => void
+}
+
+/** Goes away by itself, but not while someone points at it or has the focus in it. */
+function ToastMessage({ toast, onUndo, onDismiss }: ToastProps) {
+  const { message, removed, focusUndo } = toast
+  const [pointed, setPointed] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const undoButton = useRef<HTMLButtonElement>(null)
+  const held = pointed || focused
+
+  useEffect(() => {
+    if (held) return
+    const timer = setTimeout(onDismiss, TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [toast, held, onDismiss])
+
+  useEffect(() => {
+    if (focusUndo) undoButton.current?.focus()
+  }, [toast, focusUndo])
+
   return (
     <div className="w-toast">
-      <div className="toast" role="status">
-        <span>{toast.message}</span>
-        {toast.undo && (
-          <button type="button" className="toast-action" onClick={toast.undo}>
+      <div
+        className="toast"
+        role="status"
+        onPointerEnter={(event) => setPointed(event.pointerType === 'mouse')}
+        onPointerLeave={() => setPointed(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+      >
+        <span>{message}</span>
+        {removed && (
+          <button
+            ref={undoButton}
+            type="button"
+            className="toast-action"
+            onClick={() => onUndo(removed)}
+          >
             Undo
           </button>
         )}

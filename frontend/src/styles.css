@@ -86,7 +86,7 @@
 .w-search { display: grid; gap: var(--space-4); padding: var(--space-4); }
 .w-search .list-row { width: 100%; padding: var(--space-3) 0; text-align: left; }
 .w-card.has-problem { align-content: stretch; grid-template-rows: auto 1fr; }
-.w-row.has-problem { grid-template-columns: var(--icon-lg) minmax(0, 1fr) auto; cursor: default; }
+.w-row.has-problem { grid-template-columns: var(--icon-lg) minmax(0, 1fr) auto auto; cursor: default; }
 .w-row.has-problem .btn { height: var(--control-lg); }
 .w-row-open > .btn { justify-self: start; margin-left: calc(-1 * var(--space-2)); font-size: var(--text-sm); }
 .w-ghosts { display: grid; gap: var(--space-2); }
@@ -96,3 +96,10 @@
 .w-list { display: grid; gap: var(--space-5); }
 .w-phone .w-list { display: block; }
 .w-list + .w-list { margin-top: var(--space-4); }
+
+/* a city that was just added or brought back */
+.w-card, .w-place { scroll-margin: var(--space-5); }
+.w-card:focus:not(:focus-visible), .w-place:focus:not(:focus-visible) { outline: none; }
+.w-place:focus-visible { outline-offset: calc(-1 * var(--border-width-2)); }
+.is-new { animation: w-new 2s ease-out; }
+@keyframes w-new { from { background: var(--surface-selected); } }
