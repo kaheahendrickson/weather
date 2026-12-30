@@ -50,6 +50,25 @@ GitHub Actions runs these, a type check, the fake's tests and the frontend build
 outages you switch on while it runs. [Ready-made stress tests](stress/README.md) send many pretend visitors,
 and a [local dashboard](observability/README.md) charts them.
 
+## Assumptions
+
+- **Visitors' own cities stay in their browser, not behind the API.** The brief asks for a backend that
+  adds, lists and removes locations. The app went on a public site without sign-in, where a shared list
+  could be changed or wiped by anyone. The cost is that the API has no add or remove, and a list doesn't
+  follow you to another browser.
+- **Weather up to 15 minutes old is fresh enough.** Open-Meteo's current readings change about that
+  often, so Refresh can return the same numbers.
+- **A typed name means the best-known match.** The suggestions show region and country for the rest.
+- **Use is non-commercial**, as Open-Meteo's free plan requires.
+
+## AI tool usage
+
+Built with Claude Code. Claude wrote all of the code, tests and documentation, and did the research,
+the stress tests and the reviews. I set the direction and made the main decisions, including NestJS,
+the 15-minute cache, keeping cities in the browser and where to host it, and I merged the pull requests.
+Changes to main have to pass automated checks: backend tests, type checks and the frontend build. The
+frontend has no automated tests of its own.
+
 ## API
 
 | Method and path | What it does |
