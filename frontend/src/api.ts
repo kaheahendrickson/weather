@@ -45,9 +45,12 @@ export class ApiError extends Error {
   }
 }
 
-const SERVER_DOWN = 'The server isn’t answering. Check that the backend is running, then try again.'
+const SERVER_DOWN = 'The server isn’t answering. Try again in a minute.'
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+// The host puts an idle backend to sleep, and the request that wakes it can fail.
+const WAKE_UP_MS = 3_000
+
+async function request<T>(path: string, init?: RequestInit, retry = true): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api${path}`, init)
@@ -58,10 +61,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) return undefined as T
 
   const body = await response.json().catch(() => null)
+  // Errors from the backend carry their status code. Without it, a proxy in between answered,
+  // because the backend is asleep or down.
+  if (response.status >= 500 && !body?.statusCode) {
+    if (!retry) throw new ApiError(SERVER_DOWN, response.status)
+    await new Promise((resolve) => setTimeout(resolve, WAKE_UP_MS))
+    return request(path, init, false)
+  }
   if (!response.ok || body === null) {
-    // Vite's proxy answers with an empty 5xx when the backend is down.
-    const fallback =
-      response.status >= 500 ? SERVER_DOWN : 'Something went wrong. Try again in a minute.'
+    const fallback = 'Something went wrong. Try again in a minute.'
     // The API sends one message, or a list of them for invalid input.
     const [message = fallback] = [body?.message].flat()
     throw new ApiError(message, response.status)
