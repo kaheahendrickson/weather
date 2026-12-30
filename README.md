@@ -54,8 +54,10 @@ Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input,
   Node 22 prints a warning that this module is experimental.
   Set `WEATHER_DB` to use another path. Coordinates are stored when a city is added, so
   refreshing doesn't geocode again.
+- **Search results.** Open-Meteo's place data comes from GeoNames and includes islands, parks and
+  airports. Only cities, towns and villages are offered, with those of known population first.
 - **Ambiguous names.** There are many Springfields. Suggestions show the region and country, and
-  submitting plain text takes Open-Meteo's top match. The browser sends a place id, not
+  submitting plain text takes the top match. The browser sends a place id, not
   coordinates, and the backend looks the place up itself.
 - **One weather request per city.** A failure affects one card and not the page. If a refresh
   fails, the card keeps its last data and says it is out of date. The trade-off is more

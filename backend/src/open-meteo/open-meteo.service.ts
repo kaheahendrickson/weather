@@ -6,19 +6,43 @@ import { Weather } from './weather.js';
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const MAX_MATCHES = 5;
+// Open-Meteo also returns islands, parks and airports. Ask for more than are shown, so
+// enough are left once those are dropped.
+const SEARCH_COUNT = 50;
+// GeoNames codes for cities, towns and villages: https://www.geonames.org/export/codes.html
+// The other PPL codes are left out: city sections, and abandoned, destroyed or historical places.
+const TOWN_CODES = new Set([
+  'PPL',
+  'PPLA',
+  'PPLA2',
+  'PPLA3',
+  'PPLA4',
+  'PPLA5',
+  'PPLC',
+  'PPLF',
+  'PPLG',
+  'PPLL',
+  'PPLR',
+  'PPLS',
+  'STLMT',
+]);
 const FORECAST_DAYS = 5;
 const TIMEOUT_MS = 10_000;
 
+interface GeocodingMatch {
+  id: number;
+  name: string;
+  feature_code?: string;
+  population?: number;
+  admin1?: string;
+  country?: string;
+  latitude: number;
+  longitude: number;
+}
+
 interface GeocodingResponse {
   // Left out entirely when nothing matches.
-  results?: {
-    id: number;
-    name: string;
-    admin1?: string;
-    country?: string;
-    latitude: number;
-    longitude: number;
-  }[];
+  results?: GeocodingMatch[];
 }
 
 interface ForecastResponse {
@@ -44,19 +68,24 @@ interface ForecastResponse {
 export class OpenMeteoService {
   private readonly logger = new Logger(OpenMeteoService.name);
 
+  /** Cities, towns and villages, with those of known population first. */
   search(name: string): Promise<Place[]> {
     return this.get(
       GEOCODING_URL,
-      { name, count: MAX_MATCHES },
-      ({ results = [] }: GeocodingResponse) =>
-        results.map((match) => ({
+      { name, count: SEARCH_COUNT },
+      ({ results = [] }: GeocodingResponse) => {
+        const towns = results.filter((match) => TOWN_CODES.has(match.feature_code ?? ''));
+        // The sort is stable, so Open-Meteo's order is kept within each group.
+        towns.sort((a, b) => Number(!a.population) - Number(!b.population));
+        return towns.slice(0, MAX_MATCHES).map((match) => ({
           placeId: match.id,
           name: match.name,
           region: match.admin1 ?? null,
           country: match.country ?? null,
           latitude: match.latitude,
           longitude: match.longitude,
-        })),
+        }));
+      },
     );
   }
 

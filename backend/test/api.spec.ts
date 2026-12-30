@@ -13,16 +13,37 @@ import { configureApp } from '../src/configure-app.js';
 const CHICAGO = {
   id: 4887398,
   name: 'Chicago',
+  feature_code: 'PPLA2',
+  population: 2_746_388,
   admin1: 'Illinois',
   country: 'United States',
   latitude: 41.85,
   longitude: -87.65,
 };
+const town = (id: number, admin1: string, extra: object = {}) => ({
+  id,
+  name: 'Springfield',
+  feature_code: 'PPL',
+  admin1,
+  latitude: 40,
+  longitude: -90,
+  ...extra,
+});
 const PLACES: Record<string, object[]> = {
   Chicago: [CHICAGO],
   Springfield: [
-    { id: 1, name: 'Springfield', admin1: 'Missouri', latitude: 37.2, longitude: -93.3 },
-    { id: 2, name: 'Springfield', admin1: 'Illinois', latitude: 39.8, longitude: -89.6 },
+    town(1, 'Missouri', { population: 166_810 }),
+    town(2, 'Illinois', { population: 116_565 }),
+  ],
+  Honolulu: [
+    town(10, 'Island', { feature_code: 'ISL', population: 40 }),
+    town(11, 'Small'),
+    town(12, 'City', { feature_code: 'PPLA', population: 350_964 }),
+    town(13, 'Zoo', { feature_code: 'PRK' }),
+    town(14, 'Abandoned', { feature_code: 'PPLQ' }),
+    town(15, 'Small'),
+    town(16, 'Town', { population: 900 }),
+    ...[17, 18, 19].map((id) => town(id, 'Small')),
   ],
 };
 const FORECAST = {
@@ -88,6 +109,11 @@ test('adds, lists and removes a city', async () => {
   await api().delete(url).expect(204);
   await api().get('/api/locations').expect(200, []);
   await api().delete(url).expect(404);
+});
+
+test('suggests only towns, with known populations first', async () => {
+  const { body } = await api().get('/api/cities').query({ q: 'Honolulu' }).expect(200);
+  expect(body.map((place: { placeId: number }) => place.placeId)).toEqual([12, 16, 11, 15, 17]);
 });
 
 test('restores the latest removal to its old position', async () => {
