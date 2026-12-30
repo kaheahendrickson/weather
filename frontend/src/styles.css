@@ -1,0 +1,108 @@
+/* App layout only. Colors, type, spacing and components come from Groundwork. */
+
+body {
+  background: var(--surface-page);
+}
+
+.page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+.add-city {
+  width: 100%;
+  max-width: var(--width-form);
+}
+
+.add-city-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.combobox {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.combobox .menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+}
+
+.combobox .menu-item {
+  cursor: pointer;
+}
+
+.cities {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.city {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.current,
+.day {
+  display: flex;
+  align-items: center;
+}
+
+.current {
+  gap: var(--space-4);
+}
+
+.temperature {
+  font-size: var(--text-5xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+.forecast {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.forecast tbody :is(th, td) {
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+}
+
+.forecast tbody th {
+  width: var(--space-7);
+  padding-left: 0;
+  font-weight: var(--weight-regular);
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.forecast .num {
+  text-align: right;
+}
+
+.day {
+  gap: var(--space-3);
+}
+
+.day .icon {
+  color: var(--icon-muted);
+}
+
+.placeholder {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.ghost-current {
+  height: var(--icon-shape);
+}

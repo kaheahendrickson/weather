@@ -1,0 +1,222 @@
+/* Groundwork tokens. Drop-in copy of tokens.json.
+   Load this file, then components/bundle.css. Components read only these names. */
+
+@font-face { font-family: "Public Sans"; src: url("../fonts/PublicSans-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Public Sans"; src: url("../fonts/PublicSans-latin-ext.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0; }
+
+/* ==================================================================
+   THE FOUR LEVERS. Re-skinning means editing this block and nothing else.
+   ================================================================== */
+:root {
+  /* Lever 1. Typeface: one sans-serif, at least five weights, for interface and headings */
+  --font-sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Lever 2a. Primary hue: 500 is the button color and must hold 4.5:1 under white */
+  --primary-100: hsl(202 85% 95%);
+  --primary-200: hsl(202 84% 86%);
+  --primary-300: hsl(202 78% 73%);
+  --primary-400: hsl(204 70% 54%);
+  --primary-500: hsl(206 88% 35%);
+  --primary-600: hsl(208 90% 29%);
+  --primary-700: hsl(210 90% 24%);
+  --primary-800: hsl(212 84% 19%);
+  --primary-900: hsl(214 78% 14%);
+
+  /* Lever 2b. Neutral temperature: one hue family, cool here. The alphas and shadows carry the same tint */
+  --neutral-50: hsl(210 40% 98%);
+  --neutral-100: hsl(210 32% 95.5%);
+  --neutral-200: hsl(211 26% 89.5%);
+  --neutral-300: hsl(211 20% 81%);
+  --neutral-400: hsl(212 14% 65%);
+  --neutral-500: hsl(213 12% 47%);
+  --neutral-600: hsl(214 15% 37%);
+  --neutral-700: hsl(215 20% 27%);
+  --neutral-800: hsl(217 27% 18%);
+  --neutral-900: hsl(218 36% 11%);
+  --neutral-alpha-10: hsl(218 36% 11% / 0.1);
+  --neutral-alpha-60: hsl(218 36% 11% / 0.6);
+  --shadow-button: 0 1px 3px 0 hsl(218 36% 20% / 0.1), 0 1px 1px 0 hsl(218 36% 20% / 0.12);
+  --shadow-card: 0 2px 8px 0 hsl(218 36% 20% / 0.08), 0 1px 2px 0 hsl(218 36% 20% / 0.1);
+  --shadow-dropdown: 0 6px 16px 0 hsl(218 36% 20% / 0.12), 0 2px 4px 0 hsl(218 36% 20% / 0.08);
+  --shadow-popover: 0 12px 28px 0 hsl(218 36% 20% / 0.15), 0 3px 6px 0 hsl(218 36% 20% / 0.06);
+  --shadow-dialog: 0 24px 56px 0 hsl(218 36% 20% / 0.22), 0 6px 10px 0 hsl(218 36% 20% / 0.04);
+
+  /* Lever 3. Corner radius: move all three together */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+
+  /* Lever 4. Voice: plain, friendly, direct. Lives in the README, because it is words. */
+}
+
+/* ==================================================================
+   RAW SCALES. Shared by every skin.
+   ================================================================== */
+:root {
+  --white: hsl(0 0% 100%);
+  --red-100: hsl(10 90% 96%);
+  --red-200: hsl(8 88% 89%);
+  --red-300: hsl(5 84% 78%);
+  --red-400: hsl(2 76% 64%);
+  --red-500: hsl(358 70% 45%);
+  --red-600: hsl(356 74% 37%);
+  --red-700: hsl(354 74% 31%);
+  --red-800: hsl(352 70% 24%);
+  --red-900: hsl(350 64% 17%);
+  --yellow-100: hsl(48 95% 90%);
+  --yellow-200: hsl(46 95% 78%);
+  --yellow-300: hsl(44 94% 64%);
+  --yellow-400: hsl(41 92% 51%);
+  --yellow-500: hsl(36 92% 43%);
+  --yellow-600: hsl(32 90% 34%);
+  --yellow-700: hsl(29 86% 28%);
+  --yellow-800: hsl(26 80% 22%);
+  --yellow-900: hsl(23 72% 16%);
+  --green-100: hsl(142 55% 93%);
+  --green-200: hsl(144 50% 82%);
+  --green-300: hsl(147 45% 66%);
+  --green-400: hsl(151 46% 46%);
+  --green-500: hsl(156 70% 28%);
+  --green-600: hsl(159 74% 23%);
+  --green-700: hsl(162 75% 18.5%);
+  --green-800: hsl(165 72% 14.5%);
+  --green-900: hsl(168 68% 11%);
+  --accent-100: hsl(276 70% 96%);
+  --accent-200: hsl(274 68% 90%);
+  --accent-300: hsl(271 64% 80%);
+  --accent-400: hsl(268 56% 65%);
+  --accent-500: hsl(265 46% 48%);
+  --accent-600: hsl(263 49% 40%);
+  --accent-700: hsl(261 51% 33%);
+  --accent-800: hsl(259 50% 26%);
+  --accent-900: hsl(257 46% 19%);
+
+  --radius-full: 9999px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --space-10: 8rem;
+  --space-11: 12rem;
+  --space-12: 16rem;
+  --space-13: 24rem;
+  --space-14: 32rem;
+  --space-15: 40rem;
+  --space-16: 48rem;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+  --text-6xl: 3.75rem;
+  --text-7xl: 4.5rem;
+
+  --weight-regular: 400;
+  --weight-strong: 600;
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  --tracking-tight: -0.02em;
+  --tracking-caps: 0.05em;
+
+  --border-width-1: 1px;
+  --border-width-2: 2px;
+  --border-width-4: 4px;
+
+  --icon-sm: 1rem;
+  --icon-md: 1.25rem;
+  --icon-lg: 1.5rem;
+  --icon-shape: 4rem;
+
+  --control-sm: 2rem;
+  --control-md: 2.5rem;
+  --control-lg: 3rem;
+
+  --width-sidebar: 16rem;
+  --width-card: 24rem;
+  --width-form: 32rem;
+  --width-dialog: 32rem;
+  --width-panel: 48rem;
+  --width-prose: 34em;
+
+  --duration-fast: 120ms;
+  --duration-slow: 1600ms;
+}
+
+/* ==================================================================
+   ROLES. Components use these. A dark theme re-points this block.
+   ================================================================== */
+:root, [data-theme="light"] {
+  --surface-page: var(--neutral-100);
+  --surface-raised: var(--white);
+  --surface-sunken: var(--neutral-100);
+  --surface-hover: var(--neutral-100);
+  --surface-selected: var(--primary-100);
+  --surface-disabled: var(--neutral-200);
+  --surface-inverse: var(--neutral-800);
+  --surface-track: var(--neutral-200);
+  --text-primary: var(--neutral-900);
+  --text-secondary: var(--neutral-700);
+  --text-tertiary: var(--neutral-600);
+  --text-disabled: var(--neutral-500);
+  --text-on-action: var(--white);
+  --text-on-inverse: var(--neutral-50);
+  --text-on-inverse-secondary: var(--neutral-300);
+  --text-link: var(--primary-600);
+  --text-on-selected: var(--primary-800);
+  --text-danger: var(--red-600);
+  --icon-muted: var(--neutral-500);
+  --icon-selected: var(--primary-500);
+  --action-primary: var(--primary-500);
+  --action-primary-hover: var(--primary-600);
+  --action-primary-pressed: var(--primary-700);
+  --action-secondary: var(--neutral-200);
+  --action-secondary-hover: var(--neutral-300);
+  --action-secondary-pressed: var(--neutral-400);
+  --action-danger: var(--red-500);
+  --action-danger-hover: var(--red-600);
+  --action-danger-pressed: var(--red-700);
+  --border-subtle: var(--neutral-200);
+  --border-control: var(--neutral-500);
+  --border-control-hover: var(--neutral-700);
+  --border-selected: var(--primary-500);
+  --border-danger: var(--red-500);
+  --border-accent: var(--primary-500);
+  --focus-ring: var(--primary-500);
+  --focus-ring-inverse: var(--primary-300);
+  --status-info-surface: var(--primary-100);
+  --status-info-text: var(--primary-800);
+  --status-info-icon: var(--primary-600);
+  --status-success-surface: var(--green-100);
+  --status-success-text: var(--green-800);
+  --status-success-icon: var(--green-600);
+  --status-warning-surface: var(--yellow-100);
+  --status-warning-text: var(--yellow-800);
+  --status-warning-icon: var(--yellow-600);
+  --status-danger-surface: var(--red-100);
+  --status-danger-text: var(--red-800);
+  --status-danger-icon: var(--red-600);
+  --status-idle-surface: var(--neutral-100);
+  --status-idle-text: var(--neutral-700);
+  --identity-surface: var(--neutral-200);
+  --identity-text: var(--neutral-700);
+  --category-surface: var(--accent-100);
+  --category-text: var(--accent-800);
+  --overlay-scrim: var(--neutral-alpha-60);
+  --overlay-photo: var(--neutral-alpha-60);
+  --outline-image: var(--neutral-alpha-10);
+}
