@@ -48,7 +48,7 @@ export function NextDays({ weather, unit }: Props) {
             className={`chance num ${isLikely(day.precipitationChance) ? 'likely' : ''}`}
           >
             {percent(day.precipitationChance)}
-            <span className="sr-only"> chance of {day.precipitationKind}</span>
+            <span className="sr-only"> chance of {day.precipitationKind ?? 'rain'}</span>
           </span>
         </li>
       ))}

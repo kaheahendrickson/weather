@@ -70,7 +70,7 @@ function Row({ place, weather, unit, now, onRetry, onRemove }: CityProps) {
           <span className="tertiary num truncate">
             {failed
               ? `From ${cityTime(current.time)}`
-              : cityTime(cityNow(now, data.utcOffsetSeconds))}
+              : cityTime(cityNow(now, data))}
             {shortRegion(place) && `, ${shortRegion(place)}`}
           </span>
         </span>

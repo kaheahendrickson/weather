@@ -36,7 +36,7 @@ export function CityCard({ place, weather, unit, now, onRetry, onRemove }: CityP
           <span className="tertiary">{regionLabel(place)}</span>
           {data && !failed && (
             <span className="tertiary detail num">
-              {cityTime(cityNow(now, data.utcOffsetSeconds))}
+              {cityTime(cityNow(now, data))}
             </span>
           )}
           {data && failed && (

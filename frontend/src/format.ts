@@ -1,4 +1,4 @@
-import type { Place } from './api'
+import type { Place, Weather } from './api'
 
 export type Unit = 'C' | 'F'
 
@@ -38,9 +38,11 @@ export const updatedTime = (time: Date, now: number) =>
     minute: '2-digit',
   })
 
-/** What the clock in the city says now, in the shape Open-Meteo sends times. */
-export const cityNow = (now: number, utcOffsetSeconds: number) =>
-  new Date(now + utcOffsetSeconds * 1000).toISOString().slice(0, 16)
+/** What the clock in the city says now, or the time of its weather when that isn't known. */
+export const cityNow = (now: number, { current, utcOffsetSeconds }: Weather) =>
+  utcOffsetSeconds === undefined
+    ? current.time
+    : new Date(now + utcOffsetSeconds * 1000).toISOString().slice(0, 16)
 
 // Open-Meteo sends times that are already local to the city, with no offset.
 // Reading and printing them as UTC keeps the browser's own time zone out of it.
