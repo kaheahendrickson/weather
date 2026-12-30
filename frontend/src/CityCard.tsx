@@ -59,12 +59,12 @@ function Details({ data: { current, daily }, unit }: { data: Weather; unit: Unit
     <>
       <div className="current">
         <span className="icon-shape">
-          <WeatherIcon code={current.weather_code} isDay={current.is_day} />
+          <WeatherIcon code={current.weatherCode} isDay={current.isDay} />
         </span>
         <p className="temperature">{temperature(current.temperature, unit)}</p>
         <div>
           <p className="strong">{current.description}</p>
-          <p className="secondary">Feels like {temperature(current.feels_like, unit)}</p>
+          <p className="secondary">Feels like {temperature(current.feelsLike, unit)}</p>
         </div>
       </div>
 
@@ -83,12 +83,12 @@ function Details({ data: { current, daily }, unit }: { data: Weather; unit: Unit
               <th scope="row">{index === 0 ? 'Today' : weekday(day.date)}</th>
               <td>
                 <div className="day">
-                  <WeatherIcon code={day.weather_code} />
+                  <WeatherIcon code={day.weatherCode} />
                   <div>
                     <p>{day.description}</p>
-                    {day.precipitation_chance !== null && (
+                    {day.precipitationChance !== null && (
                       <p className="tertiary detail">
-                        {percent(day.precipitation_chance)} precipitation
+                        {percent(day.precipitationChance)} precipitation
                       </p>
                     )}
                   </div>
@@ -106,7 +106,7 @@ function Details({ data: { current, daily }, unit }: { data: Weather; unit: Unit
       </table>
 
       <p className="tertiary detail">
-        Wind {windSpeed(current.wind_speed, unit)}, humidity {percent(current.humidity)}. As of{' '}
+        Wind {windSpeed(current.windSpeed, unit)}, humidity {percent(current.humidity)}. As of{' '}
         {localTime(current.time)} local time.
       </p>
     </>

@@ -1,21 +1,19 @@
 # Weather
 
 Save a list of cities and see the current weather and a 5-day forecast for each one.
-FastAPI backend, React + Vite frontend, data from [Open-Meteo](https://open-meteo.com/).
+NestJS backend, React + Vite frontend, data from [Open-Meteo](https://open-meteo.com/).
 No API key needed.
 
 ## Run it
 
-You need Python 3.10+ and Node 20.19+ or 22.12+. Use two terminals.
+You need Node 22.13 or newer. Use two terminals.
 
 **Backend**, on http://127.0.0.1:8000 (interactive API docs at `/docs`):
 
 ```sh
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+npm install
+npm run start:dev
 ```
 
 **Frontend**, on http://localhost:5173:
@@ -32,8 +30,7 @@ Vite forwards `/api` to the backend, so the browser never calls Open-Meteo itsel
 
 ```sh
 cd backend
-pip install -r requirements-dev.txt
-pytest
+npm test
 ```
 
 ## API
@@ -42,16 +39,18 @@ pytest
 | --- | --- |
 | `GET /api/cities?q=chi` | Cities matching a name, for the search suggestions |
 | `GET /api/locations` | Saved cities |
-| `POST /api/locations` | Save a city: `{"query": "Chicago"}`, plus an optional `place_id` to pick a specific match |
+| `POST /api/locations` | Save a city: `{"query": "Chicago"}`, plus an optional `placeId` to pick a specific match |
 | `DELETE /api/locations/{id}` | Remove a city |
 | `GET /api/locations/{id}/weather` | Current weather and forecast for a saved city |
 
-Errors come back as `{"detail": "..."}`: 404 for no match, 409 for a city already saved, and
-502 when Open-Meteo is down or sends something unusable.
+Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 404 for no match,
+409 for a city already saved, and 502 when Open-Meteo is down or sends something unusable.
 
 ## How it works
 
 - **Storage.** Saved cities live in SQLite at `backend/weather.db`, so they survive a restart.
+  It uses Node's built-in `node:sqlite`, so there is no database or native module to install.
+  Node 22 prints a warning that this module is experimental.
   Set `WEATHER_DB` to use another path. Coordinates are stored when a city is added, so
   refreshing doesn't geocode again.
 - **Ambiguous names.** There are many Springfields. Suggestions show the region and country, and
@@ -66,9 +65,9 @@ Errors come back as `{"detail": "..."}`: 404 for no match, 409 for a city alread
 ## Layout
 
 ```
-backend/app/main.py         routes
-backend/app/open_meteo.py   geocoding and forecast client
-backend/app/store.py        SQLite storage
+backend/src/cities/         search suggestions
+backend/src/locations/      saved cities: routes, rules and SQLite storage
+backend/src/open-meteo/     geocoding and forecast client
 frontend/src/App.tsx        state and page
 frontend/src/groundwork/    design system: tokens, components, font (unmodified copy)
 ```

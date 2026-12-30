@@ -50,7 +50,7 @@ export function AddCity({ onAdd }: Props) {
     setAdding(true)
     setError(null)
     try {
-      await onAdd(trimmed, place?.place_id)
+      await onAdd(trimmed, place?.placeId)
       setQuery('')
     } catch (e) {
       setError(errorMessage(e))
@@ -119,7 +119,7 @@ export function AddCity({ onAdd }: Props) {
             <ul id="city-matches" role="listbox" aria-label="Matching cities">
               {matches.map((place, index) => (
                 <li
-                  key={place.place_id}
+                  key={place.placeId}
                   id={`city-match-${index}`}
                   className={`menu-item ${index === active ? 'is-hover' : ''}`}
                   role="option"
