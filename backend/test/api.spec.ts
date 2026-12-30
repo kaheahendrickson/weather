@@ -106,6 +106,8 @@ async function start() {
 const api = () => request(app.getHttpServer());
 const featured = () => app.get(LocationsService);
 const add = async (name: string, placeId?: number) => (await featured().add(name, placeId)).added;
+const weatherUrl = ({ latitude, longitude }: { latitude: number; longitude: number }) =>
+  `/api/weather?latitude=${latitude}&longitude=${longitude}`;
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
@@ -130,7 +132,6 @@ test('adds, lists and removes a city', async () => {
 
   featured().remove(added.id);
   await api().get('/api/locations').expect(200, []);
-  await api().get(`/api/locations/${added.id}/weather`).expect(404);
   expect(() => featured().remove(added.id)).toThrow('isn’t featured');
   await add('Chicago');
   expect(featured().list()).toHaveLength(1);
@@ -218,8 +219,7 @@ test('a blank search asks nobody', async () => {
 });
 
 test('reshapes the weather for the frontend', async () => {
-  const { id } = await add('Chicago');
-  const { body } = await api().get(`/api/locations/${id}/weather`).expect(200);
+  const { body } = await api().get(weatherUrl(await add('Chicago'))).expect(200);
 
   expect(body.current).toEqual({
     time: '2026-01-05T09:15',
@@ -252,7 +252,7 @@ test.each<[string, number, number, number, object]>([
   ['unlikely snow on a grey day', 71, 12, 90, { weatherCode: 3, precipitationKind: 'snow' }],
   ['fog', 45, 5, 48, { weatherCode: 45 }],
 ])('shows a day with %s', async (_, code, chance, cloud, expected) => {
-  const { id } = await add('Chicago');
+  const url = weatherUrl(await add('Chicago'));
   const daily = {
     ...FORECAST.daily,
     weather_code: [code, code],
@@ -260,7 +260,7 @@ test.each<[string, number, number, number, object]>([
     cloud_cover_mean: [cloud, cloud],
   };
   forecast = () => Response.json({ ...FORECAST, daily });
-  const { body } = await api().get(`/api/locations/${id}/weather`).expect(200);
+  const { body } = await api().get(url).expect(200);
   expect(body.daily[1]).toMatchObject(expected);
 });
 
@@ -270,14 +270,10 @@ test.each<[string, () => Response]>([
   ['a body that is not JSON', () => new Response('not json')],
   ['a body with missing fields', () => Response.json({ current: {} })],
 ])('answers 502 on %s', async (_, failure) => {
-  const { id } = await add('Chicago');
+  const url = weatherUrl(await add('Chicago'));
   forecast = failure;
-  const { body } = await api().get(`/api/locations/${id}/weather`).expect(502);
+  const { body } = await api().get(url).expect(502);
   expect(body.message).toContain('weather service');
-});
-
-test('answers 404 for the weather of an unsaved city', async () => {
-  await api().get('/api/locations/123/weather').expect(404);
 });
 
 describe('shared weather cache', () => {
@@ -290,7 +286,7 @@ describe('shared weather cache', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at(0);
-    url = `/api/locations/${(await add('Chicago')).id}/weather`;
+    url = weatherUrl(await add('Chicago'));
     upstream.mockClear();
   });
   afterEach(() => {
@@ -324,10 +320,10 @@ describe('shared weather cache', () => {
   });
 
   test('each city has its own copy', async () => {
-    const other = (await add('Springfield')).id;
+    const other = weatherUrl(await add('Springfield'));
     upstream.mockClear();
     await api().get(url);
-    await api().get(`/api/locations/${other}/weather`);
+    await api().get(other);
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 
@@ -376,7 +372,7 @@ describe('shared weather cache', () => {
 });
 
 test('the cache drops the least recently used entry when it is full', async () => {
-  const cache = new SharedCache<string>({ freshMs: 60_000, fallbackMs: 60_000, retryMs: 0, maxEntries: 2 });
+  const cache = new SharedCache<string>({ name: 'test', freshMs: 60_000, fallbackMs: 60_000, retryMs: 0, maxEntries: 2 });
   const load = vi.fn(async () => 'value');
   for (const key of ['a', 'b', 'a', 'c', 'a']) await cache.get(key, load);
   expect(load).toHaveBeenCalledTimes(3);

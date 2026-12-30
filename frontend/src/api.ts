@@ -86,7 +86,5 @@ export const searchCities = (query: string, signal?: AbortSignal) =>
 
 export const listFeatured = () => request<FeaturedCity[]>('/locations')
 
-export const getFeaturedWeather = (id: number) => request<Weather>(`/locations/${id}/weather`)
-
 export const getWeather = ({ latitude, longitude }: Place) =>
   request<Weather>(`/weather?latitude=${latitude}&longitude=${longitude}`)

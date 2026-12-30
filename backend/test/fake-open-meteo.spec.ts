@@ -27,8 +27,10 @@ async function start(cacheSeconds: string) {
 const api = () => request(app.getHttpServer());
 const control = (body: object) =>
   fetch(`${fakeUrl}/control`, { method: 'PATCH', body: JSON.stringify(body) });
-const add = async (name: string) =>
-  `/api/locations/${(await app.get(LocationsService).add(name)).added.id}/weather`;
+const add = async (name: string) => {
+  const { latitude, longitude } = (await app.get(LocationsService).add(name)).added;
+  return `/api/weather?latitude=${latitude}&longitude=${longitude}`;
+};
 
 beforeEach(async () => {
   Logger.overrideLogger(false);

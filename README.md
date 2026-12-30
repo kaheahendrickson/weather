@@ -43,6 +43,8 @@ cd backend
 npm test
 ```
 
+GitHub Actions runs these, a type check, the fake's tests and the frontend build on every pull request.
+
 **Stress and error tests** run against a [fake Open-Meteo](fake-open-meteo/README.md), with delays and
 outages you switch on while it runs. A [local dashboard](observability/README.md) charts them.
 
@@ -51,14 +53,12 @@ outages you switch on while it runs. A [local dashboard](observability/README.md
 | Method and path | What it does |
 | --- | --- |
 | `GET /api/cities?q=chi` | Cities matching a name, for the search suggestions |
-| `GET /api/weather?latitude=41.85&longitude=-87.65` | Weather for a visitor's own city, with `fetchedAt` and `stale` |
+| `GET /api/weather?latitude=41.85&longitude=-87.65` | Weather for a featured city or a visitor's own, with `fetchedAt` and `stale` |
 | `GET /api/locations` | The featured cities |
-| `GET /api/locations/{id}/weather` | Weather for a featured city, in the same shape |
 
 The featured cities can't be changed through the API.
 
-Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 404 for
-an unknown city, 429 for too many requests, 502 when Open-Meteo is down or sends something unusable,
+Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 429 for too many requests, 502 when Open-Meteo is down or sends something unusable,
 and 503 when the backend is holding back calls to it.
 
 ## How it works
@@ -109,10 +109,11 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | All calls to Open-Meteo | 480 a minute, 4,000 an hour, 8,000 a day |
 | Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 2,800 a day each |
 | Searches per visitor | 40 a minute, 200 an hour, 1,000 a day |
-| Weather for own cities, per visitor | 120 a minute, 600 an hour, 1,000 a day |
+| Weather per visitor | 240 a minute, 1,200 an hour, 2,000 a day |
 | Any other route per visitor | 120 a minute, 2,000 an hour, 10,000 a day |
 | Featured cities | 20 |
-| Calls to Open-Meteo at once | 10, with 40 more waiting, 5 seconds each |
+| Calls to Open-Meteo at once | 10, of which 2 are only for the featured cities |
+| Waiting for a call | 40, for up to 5 seconds. The featured cities have their own line and go first |
 
 - The shares leave enough for the featured cities, so they keep updating when the rest is used up.
 - A forecast counts as 1.1 calls, because it asks for 11 variables and Open-Meteo counts each 10 as one.

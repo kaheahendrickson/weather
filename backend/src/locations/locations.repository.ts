@@ -34,13 +34,6 @@ export class LocationsRepository {
     return rows as unknown as Location[];
   }
 
-  findOne(id: number): Location | undefined {
-    const row = this.db
-      .prepare(`SELECT ${COLUMNS} FROM locations WHERE id = ?`)
-      .get(id);
-    return row as unknown as Location | undefined;
-  }
-
   /** Returns undefined when the place is already saved. */
   add(place: Place): Location | undefined {
     const row = this.db

@@ -216,8 +216,8 @@ describe('the budget for Open-Meteo calls', () => {
   });
 
   test('answers 503 when it is spent, or an older copy when there is one', async () => {
-    const { id } = await addTown(1);
-    await api().get(`/api/locations/${id}/weather`).expect(200);
+    const { latitude } = await addTown(1);
+    await weatherAt(latitude).expect(200);
     await weatherAt(50).expect(200);
     at(20);
     earlier('featured', 5, 7_990);
@@ -271,7 +271,7 @@ describe('when Open-Meteo refuses or fails', () => {
 });
 
 describe('the gate', () => {
-  test('runs 10 calls, keeps 40 waiting and turns the rest away', async () => {
+  test('runs 8 calls for visitors, keeps 40 waiting and turns the rest away', async () => {
     const gate = new Gate(true);
     let running = 0;
     let most = 0;
@@ -286,8 +286,51 @@ describe('the gate', () => {
     const settled = Promise.allSettled(calls);
     open();
     const results = await settled;
-    expect(most).toBe(10);
-    expect(results.filter(({ status }) => status === 'rejected')).toHaveLength(10);
+    expect(most).toBe(8);
+    expect(results.filter(({ status }) => status === 'rejected')).toHaveLength(12);
+    await expect(gate.run(async () => 'free again')).resolves.toBe('free again');
+  });
+
+  test('keeps places for featured cities, and lets them go first', async () => {
+    const gate = new Gate(true);
+    const order: string[] = [];
+    const open: (() => void)[] = [];
+    const call = (name: string) => () => {
+      order.push(name);
+      return new Promise<void>((resolve) => open.push(resolve));
+    };
+    const visitors = Array.from({ length: 48 }, () => gate.run(call('visitor')));
+    await expect(gate.run(call('visitor'))).rejects.toThrow(BusyException);
+    const featured = Array.from({ length: 4 }, () => gate.run(call('featured'), true));
+    await vi.waitFor(() => expect(order).toHaveLength(10));
+    expect(order.slice(8)).toEqual(['featured', 'featured']);
+
+    // Two visitors' calls finish, and the waiting featured ones take their places.
+    open.splice(0, 2).forEach((finish) => finish());
+    await vi.waitFor(() => expect(order).toHaveLength(12));
+    expect(order.slice(10)).toEqual(['featured', 'featured']);
+
+    const all = Promise.all([...visitors, ...featured]);
+    while (order.length < 52 || open.length) {
+      open.splice(0).forEach((finish) => finish());
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await all;
+  });
+
+  test('turns a call away after 5 seconds in line', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const gate = new Gate(true);
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    const running = Array.from({ length: 8 }, () => gate.run(() => finished));
+    const late = vi.fn(async () => {});
+    const waiting = expect(gate.run(late)).rejects.toThrow(BusyException);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await waiting;
+    finish();
+    await Promise.all(running);
+    expect(late).not.toHaveBeenCalled();
     await expect(gate.run(async () => 'free again')).resolves.toBe('free again');
   });
 
@@ -297,8 +340,8 @@ describe('the gate', () => {
       throw new RefusedError();
     });
     await Promise.allSettled(Array.from({ length: 30 }, () => gate.run(call)));
-    expect(call).toHaveBeenCalledTimes(10);
-    // Ten refusals at once count as one, so this is the first, short pause.
+    expect(call).toHaveBeenCalledTimes(8);
+    // Eight refusals at once count as one, so this is the first, short pause.
     at(1);
     await expect(gate.run(async () => 'back')).resolves.toBe('back');
     await expect(gate.run(async () => { throw new OutageError('down'); })).rejects.toThrow('down');

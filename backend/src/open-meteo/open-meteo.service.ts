@@ -243,7 +243,7 @@ export class OpenMeteoService {
       return await this.gate.run(async () => {
         this.budget.spend(purpose, purpose === 'search' ? 1 : FORECAST_COST);
         return this.call(`${url}?${query}`, convert);
-      });
+      }, purpose === 'featured');
     } catch (error) {
       if (error instanceof BusyException) throw error;
       this.logger.warn(`Request to ${url} failed: ${error}`);

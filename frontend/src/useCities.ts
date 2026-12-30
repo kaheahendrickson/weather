@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  getFeaturedWeather,
   getWeather,
   listFeatured,
   searchCities,
@@ -82,7 +81,7 @@ export function useCities() {
     update({ loading: true })
     const pause = new Promise((resolve) => setTimeout(resolve, retry ? MIN_RETRY_MS : 0))
     try {
-      const data = await (isFeatured(place) ? getFeaturedWeather(place.id) : getWeather(place))
+      const data = await getWeather(place)
       await pause
       update({ loading: false, data, failed: data.stale, retried: retry && data.stale })
     } catch {
