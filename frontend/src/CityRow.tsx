@@ -1,7 +1,7 @@
-import { ChevronDownIcon, TrashIcon, XMarkIcon } from '@heroicons/react/20/solid'
+import { ArrowPathIcon, ChevronDownIcon, TrashIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { byKeyboard, type CityProps } from './CityCard'
-import { cityTime, percent, precipitationKind, regionLabel, temperature } from './format'
+import { cityNow, cityTime, percent, regionLabel, shortRegion, temperature } from './format'
 import { Facts, isLikely, NextDays } from './WeatherDetails'
 import { WeatherIcon } from './WeatherIcon'
 
@@ -14,8 +14,8 @@ export function CityRow(props: CityProps) {
   )
 }
 
-function Row({ place, weather, unit, onRetry, onRemove }: CityProps) {
-  const { data, failed, loading } = weather
+function Row({ place, weather, unit, now, onRetry, onRemove }: CityProps) {
+  const { data, failed, loading, retried } = weather
 
   if (!data) {
     return failed ? (
@@ -23,7 +23,12 @@ function Row({ place, weather, unit, onRetry, onRemove }: CityProps) {
         <ExclamationTriangleIcon className="icon icon-lg w-warn" />
         <span className="cell-stack">
           <span className="title-group">{place.name}</span>
-          <span className="secondary">No weather yet. The service didn’t answer.</span>
+          <span className="tertiary truncate">{shortRegion(place)}</span>
+          <span className="secondary">
+            {retried
+              ? 'Still no answer. Try again in a minute.'
+              : 'No weather yet. The service didn’t answer.'}
+          </span>
         </span>
         <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={loading}>
           {loading ? 'Trying' : 'Try again'}
@@ -54,15 +59,19 @@ function Row({ place, weather, unit, onRetry, onRemove }: CityProps) {
         <span className="cell-stack">
           <span className="title-group truncate">{place.name}</span>
           {failed ? (
-            <span className="w-warn-text truncate">Couldn’t refresh</span>
+            <span className="w-warn-text truncate">
+              {retried ? 'Still no answer' : 'Couldn’t refresh'}
+            </span>
           ) : (
             <span className="secondary num truncate">
               {current.description}, feels like {temperature(current.feelsLike, unit)}
             </span>
           )}
           <span className="tertiary num truncate">
-            {failed && 'From '}
-            {cityTime(current.time)}
+            {failed
+              ? `From ${cityTime(current.time)}`
+              : cityTime(cityNow(now, data))}
+            {shortRegion(place) && `, ${shortRegion(place)}`}
           </span>
         </span>
         <span className="cell-stack w-row-temp num">
@@ -76,13 +85,19 @@ function Row({ place, weather, unit, onRetry, onRemove }: CityProps) {
             </span>
           </span>
           <span className={`tertiary ${isLikely(chance) ? 'strong' : ''}`}>
-            {percent(chance)} {precipitationKind(today?.weatherCode ?? null)}
+            {percent(chance)} {today?.precipitationKind ?? 'rain'}
           </span>
         </span>
         <ChevronDownIcon className="icon chev" />
       </summary>
       <div className="w-row-open">
         <span className="tertiary">{regionLabel(place)}</span>
+        {failed && (
+          <button type="button" className="btn btn-secondary btn-lg" onClick={onRetry} disabled={loading}>
+            <ArrowPathIcon className="icon" />
+            {loading ? 'Trying' : 'Try again'}
+          </button>
+        )}
         <Facts weather={data} unit={unit} />
         <NextDays weather={data} unit={unit} />
         {onRemove && (

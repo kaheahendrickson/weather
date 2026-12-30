@@ -1,6 +1,6 @@
 type Kind = 'clear' | 'partly' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm'
 
-export const isSnow = (code: number | null) =>
+const isSnow = (code: number | null) =>
   code !== null && ((code >= 71 && code <= 77) || code === 85 || code === 86)
 
 function kindOf(code: number | null): Kind {

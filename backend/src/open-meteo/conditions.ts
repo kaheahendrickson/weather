@@ -31,5 +31,22 @@ const DESCRIPTIONS: Record<number, string> = {
   99: 'Thunderstorm with heavy hail',
 };
 
+export const isSnow = (code: number | null) =>
+  code !== null && ((code >= 71 && code <= 77) || code === 85 || code === 86);
+
+const LIGHTEST_RAIN = 51;
+const UNLIKELY = 20;
+
+/**
+ * Open-Meteo's code for a day is its most severe moment, so a brief drizzle that will probably
+ * not happen makes the whole day look wet. Such a day gets the code for its clouds instead.
+ */
+export function dayCode(code: number | null, chance: number | null, cloudCover: number | null) {
+  if (code === null || code < LIGHTEST_RAIN) return code;
+  if (chance === null || chance >= UNLIKELY || cloudCover === null) return code;
+  if (cloudCover < 25) return 1;
+  return cloudCover < 70 ? 2 : 3;
+}
+
 export const describe = (code: number | null) =>
   (code === null ? undefined : DESCRIPTIONS[code]) ?? 'Unknown conditions';

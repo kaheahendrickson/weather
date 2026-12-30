@@ -12,15 +12,19 @@ export class CurrentWeather {
 
 export class DailyForecast {
   date: string;
+  /** What most of the day looks like. Rain or snow that is unlikely is left to the chance. */
   weatherCode: number | null;
   description: string;
   high: number | null;
   low: number | null;
   precipitationChance: number | null;
+  precipitationKind: 'rain' | 'snow';
 }
 
 /** Metric units. The first day of `daily` is today. */
 export class Forecast {
+  /** To show the time in the city. */
+  utcOffsetSeconds: number;
   current: CurrentWeather;
   daily: DailyForecast[];
 }

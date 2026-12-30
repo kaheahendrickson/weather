@@ -26,6 +26,7 @@ const FORECAST = {
     temperature_2m_max: [1],
     temperature_2m_min: [0],
     precipitation_probability_max: [0],
+    cloud_cover_mean: [50],
   },
 };
 
@@ -189,6 +190,12 @@ describe('the budget for Open-Meteo calls', () => {
     expect(spend('search', 1000)).toBe(180);
   });
 
+  test('counts what a forecast really costs', async () => {
+    await weatherAt(1).expect(200);
+    const { calls } = app.get(Database).prepare('SELECT calls FROM open_meteo_calls').get()!;
+    expect(calls).toBeCloseTo(1.1);
+  });
+
   test('limits each hour', () => {
     earlier('visitor', 30, 1_490);
     expect(spend('visitor', 1000)).toBe(10);
@@ -197,12 +204,12 @@ describe('the budget for Open-Meteo calls', () => {
   });
 
   test('limits each day, also after a restart', async () => {
-    earlier('search', 600, 2_999);
+    earlier('search', 600, 2_799);
     expect(spend('search', 1000)).toBe(1);
     await app.close();
     await start();
     expect(spend('search', 1000)).toBe(0);
-    earlier('featured', 600, 4_990);
+    earlier('featured', 600, 5_190);
     expect(spend('featured', 1000)).toBe(10);
     at(24 * 60);
     expect(spend('search', 1000)).toBe(180);

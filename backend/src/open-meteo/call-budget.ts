@@ -14,10 +14,10 @@ interface Allowance {
 // Open-Meteo's free limits are 600, 5,000 and 10,000. https://open-meteo.com/en/terms
 const TOTAL: Allowance = { minute: 480, hour: 4_000, day: 8_000 };
 // Searches and visitors' own cities can't use everything up. What is left is always enough for
-// the featured cities: 20 of them, every 15 minutes, take 1,920 calls a day.
+// the featured cities: 20 of them, every 15 minutes, take 1,920 requests a day, or 2,112 calls.
 const SHARES: Partial<Record<Purpose, Allowance>> = {
-  search: { minute: 180, hour: 1_500, day: 3_000 },
-  visitor: { minute: 180, hour: 1_500, day: 3_000 },
+  search: { minute: 180, hour: 1_500, day: 2_800 },
+  visitor: { minute: 180, hour: 1_500, day: 2_800 },
 };
 const PERIODS = { minute: 1, hour: 60, day: 24 * 60 };
 
@@ -43,8 +43,8 @@ export class CallBudget {
     `);
   }
 
-  /** Counts one call, or throws when there is no room for it. */
-  spend(purpose: Purpose): void {
+  /** Counts a request, which can cost more than one call, or throws when there is no room for it. */
+  spend(purpose: Purpose, cost = 1): void {
     if (!this.enabled) return;
     const minute = Math.floor(Date.now() / 60_000);
     const share = SHARES[purpose];
@@ -58,10 +58,10 @@ export class CallBudget {
     this.db.prepare('DELETE FROM open_meteo_calls WHERE minute < ?').run(minute - PERIODS.day);
     this.db
       .prepare(
-        `INSERT INTO open_meteo_calls VALUES (?, ?, 1)
-         ON CONFLICT DO UPDATE SET calls = calls + 1`,
+        `INSERT INTO open_meteo_calls VALUES (?, ?, ?)
+         ON CONFLICT DO UPDATE SET calls = calls + excluded.calls`,
       )
-      .run(minute, purpose);
+      .run(minute, purpose, cost);
   }
 
   private usedSince(minute: number): { total: number } & Partial<Record<Purpose, number>> {

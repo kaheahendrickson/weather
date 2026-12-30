@@ -91,7 +91,8 @@
 .w-card.has-problem { align-content: stretch; grid-template-rows: auto 1fr; }
 .w-row.has-problem { grid-template-columns: var(--icon-lg) minmax(0, 1fr) auto auto; cursor: default; }
 .w-row.has-problem .btn { height: var(--control-lg); }
-.w-row-open > .btn { justify-self: start; margin-left: calc(-1 * var(--space-2)); font-size: var(--text-sm); }
+.w-row-open > .btn { justify-self: start; font-size: var(--text-sm); }
+.w-row-open > .btn-tertiary { margin-left: calc(-1 * var(--space-2)); }
 .w-ghosts { display: grid; gap: var(--space-2); }
 .w-ghosts.end { justify-items: end; }
 .w-now > .w-ghosts { flex: 1; }
