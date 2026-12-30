@@ -7,6 +7,44 @@
   "timezone": "browser",
   "schemaVersion": 41,
   "refresh": "5s",
+  "templating": {
+    "list": [
+      {
+        "name": "window",
+        "label": "Measured",
+        "type": "custom",
+        "query": "every 5 seconds : 20, every minute : 240",
+        "current": {
+          "text": "every 5 seconds",
+          "value": "20"
+        },
+        "options": [
+          {
+            "text": "every 5 seconds",
+            "value": "20",
+            "selected": true
+          },
+          {
+            "text": "every minute",
+            "value": "240",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "metrics",
+        "type": "datasource",
+        "query": "prometheus",
+        "hide": 2
+      },
+      {
+        "name": "traces",
+        "type": "datasource",
+        "query": "tempo",
+        "hide": 2
+      }
+    ]
+  },
   "time": {
     "from": "now-15m",
     "to": "now"
@@ -19,13 +57,13 @@
       "description": "Everything the backend answered.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 4
       },
       "fieldConfig": {
@@ -52,9 +90,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "sum(((rate(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s]) + (min_over_time(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s]) unless http_server_request_duration_seconds_count{service_name=\"weather-api\"} offset 20s) / 20) or rate(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s])))",
+          "expr": "sum(((rate(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s]) + (min_over_time(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s]) unless http_server_request_duration_seconds_count{job=\"weather-api\"} offset ${window}s) / ${window}) or rate(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s])))",
           "legendFormat": ""
         }
       ],
@@ -75,13 +113,13 @@
       "description": "Measured inside the backend. When Node is at 100%, visitors also wait in line before this starts, so trust the load test's times then.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 4
       },
       "fieldConfig": {
@@ -108,9 +146,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"weather-api\"}[20s])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"weather-api\"}[${window}s])))",
           "legendFormat": ""
         }
       ],
@@ -131,13 +169,13 @@
       "description": "Share answered with a 5xx status.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
       "fieldConfig": {
@@ -164,9 +202,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "(sum(((rate(http_server_request_duration_seconds_count{service_name=\"weather-api\",http_response_status_code=~\"5..\"}[20s]) + (min_over_time(http_server_request_duration_seconds_count{service_name=\"weather-api\",http_response_status_code=~\"5..\"}[20s]) unless http_server_request_duration_seconds_count{service_name=\"weather-api\",http_response_status_code=~\"5..\"} offset 20s) / 20) or rate(http_server_request_duration_seconds_count{service_name=\"weather-api\",http_response_status_code=~\"5..\"}[20s]))) or vector(0)) / sum(((rate(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s]) + (min_over_time(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s]) unless http_server_request_duration_seconds_count{service_name=\"weather-api\"} offset 20s) / 20) or rate(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s])))",
+          "expr": "(sum(((rate(http_server_request_duration_seconds_count{job=\"weather-api\",http_response_status_code=~\"5..\"}[${window}s]) + (min_over_time(http_server_request_duration_seconds_count{job=\"weather-api\",http_response_status_code=~\"5..\"}[${window}s]) unless http_server_request_duration_seconds_count{job=\"weather-api\",http_response_status_code=~\"5..\"} offset ${window}s) / ${window}) or rate(http_server_request_duration_seconds_count{job=\"weather-api\",http_response_status_code=~\"5..\"}[${window}s]))) or vector(0)) / sum(((rate(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s]) + (min_over_time(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s]) unless http_server_request_duration_seconds_count{job=\"weather-api\"} offset ${window}s) / ${window}) or rate(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s])))",
           "legendFormat": ""
         }
       ],
@@ -183,17 +221,17 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Open-Meteo calls in the last minute",
+      "title": "Open-Meteo calls a minute",
       "description": "The real service's free limit is 600 a minute. Stress tests call the fake, which has none.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
-        "x": 18,
+        "x": 14,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 4
       },
       "fieldConfig": {
@@ -220,9 +258,65 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "sum(increase(http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\"}[1m]))",
+          "expr": "60 * sum(((rate(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\"}[${window}s]) + (min_over_time(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\"}[${window}s]) unless http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\"} offset ${window}s) / ${window}) or rate(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\"}[${window}s])))",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none",
+        "graphMode": "area"
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Open-Meteo calls in 24 hours",
+      "description": "The real service's free limit is 10,000 a day.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "interval": "5s",
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "expr": "sum(increase(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\"}[24h]))",
           "legendFormat": ""
         }
       ],
@@ -243,7 +337,7 @@
       "description": "429 is a rate-limited visitor. 502 means Open-Meteo failed and there was no saved copy.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -276,9 +370,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "sum by (http_response_status_code) (((rate(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s]) + (min_over_time(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s]) unless http_server_request_duration_seconds_count{service_name=\"weather-api\"} offset 20s) / 20) or rate(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s])))",
+          "expr": "sum by (http_response_status_code) (((rate(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s]) + (min_over_time(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s]) unless http_server_request_duration_seconds_count{job=\"weather-api\"} offset ${window}s) / ${window}) or rate(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s])))",
           "legendFormat": "{{http_response_status_code}}"
         }
       ],
@@ -300,7 +394,7 @@
       "description": "Measured inside the backend, so it leaves out time spent waiting in line when Node is at 100%.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -333,27 +427,27 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"weather-api\"}[20s])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"weather-api\"}[${window}s])))",
           "legendFormat": "half within"
         },
         {
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"weather-api\"}[20s])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"weather-api\"}[${window}s])))",
           "legendFormat": "95% within"
         },
         {
           "refId": "C",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"weather-api\"}[20s])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"weather-api\"}[${window}s])))",
           "legendFormat": "99% within"
         }
       ],
@@ -375,7 +469,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -408,9 +502,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "sum by (http_request_method, http_route) (((rate(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s]) + (min_over_time(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s]) unless http_server_request_duration_seconds_count{service_name=\"weather-api\"} offset 20s) / 20) or rate(http_server_request_duration_seconds_count{service_name=\"weather-api\"}[20s])))",
+          "expr": "sum by (http_request_method, http_route) (((rate(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s]) + (min_over_time(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s]) unless http_server_request_duration_seconds_count{job=\"weather-api\"} offset ${window}s) / ${window}) or rate(http_server_request_duration_seconds_count{job=\"weather-api\"}[${window}s])))",
           "legendFormat": "{{http_request_method}} {{http_route}}"
         }
       ],
@@ -432,7 +526,7 @@
       "description": "Hit: from the cache. Shared a call: joined one already on its way. Out of date: an old copy, while Open-Meteo is failing.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -465,9 +559,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "sum by (cache, result) (((rate(weather_cache_lookups_total{service_name=\"weather-api\"}[20s]) + (min_over_time(weather_cache_lookups_total{service_name=\"weather-api\"}[20s]) unless weather_cache_lookups_total{service_name=\"weather-api\"} offset 20s) / 20) or rate(weather_cache_lookups_total{service_name=\"weather-api\"}[20s])))",
+          "expr": "sum by (cache, result) (((rate(weather_cache_lookups_total{job=\"weather-api\"}[${window}s]) + (min_over_time(weather_cache_lookups_total{job=\"weather-api\"}[${window}s]) unless weather_cache_lookups_total{job=\"weather-api\"} offset ${window}s) / ${window}) or rate(weather_cache_lookups_total{job=\"weather-api\"}[${window}s])))",
           "legendFormat": "{{cache}}: {{result}}"
         }
       ],
@@ -489,7 +583,7 @@
       "description": "No answer means a timeout or a dropped connection.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -522,18 +616,18 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "sum by (http_response_status_code) (((rate(http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\",http_response_status_code!=\"\"}[20s]) + (min_over_time(http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\",http_response_status_code!=\"\"}[20s]) unless http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\",http_response_status_code!=\"\"} offset 20s) / 20) or rate(http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\",http_response_status_code!=\"\"}[20s])))",
+          "expr": "sum by (http_response_status_code) (((rate(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\",http_response_status_code!=\"\"}[${window}s]) + (min_over_time(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\",http_response_status_code!=\"\"}[${window}s]) unless http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\",http_response_status_code!=\"\"} offset ${window}s) / ${window}) or rate(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\",http_response_status_code!=\"\"}[${window}s])))",
           "legendFormat": "{{http_response_status_code}}"
         },
         {
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "sum(((rate(http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\",http_response_status_code=\"\"}[20s]) + (min_over_time(http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\",http_response_status_code=\"\"}[20s]) unless http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\",http_response_status_code=\"\"} offset 20s) / 20) or rate(http_client_request_duration_seconds_count{service_name=\"weather-api\",server_port!=\"4318\",http_response_status_code=\"\"}[20s])))",
+          "expr": "sum(((rate(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\",http_response_status_code=\"\"}[${window}s]) + (min_over_time(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\",http_response_status_code=\"\"}[${window}s]) unless http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\",http_response_status_code=\"\"} offset ${window}s) / ${window}) or rate(http_client_request_duration_seconds_count{job=\"weather-api\",http_request_method=\"GET\",http_response_status_code=\"\"}[${window}s])))",
           "legendFormat": "no answer"
         }
       ],
@@ -555,7 +649,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -588,18 +682,18 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_client_request_duration_seconds_bucket{service_name=\"weather-api\",server_port!=\"4318\"}[20s])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_client_request_duration_seconds_bucket{job=\"weather-api\",http_request_method=\"GET\"}[${window}s])))",
           "legendFormat": "half within"
         },
         {
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_client_request_duration_seconds_bucket{service_name=\"weather-api\",server_port!=\"4318\"}[20s])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_client_request_duration_seconds_bucket{job=\"weather-api\",http_request_method=\"GET\"}[${window}s])))",
           "legendFormat": "95% within"
         }
       ],
@@ -621,7 +715,7 @@
       "description": "At 100% the backend can't go faster on one process.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -655,9 +749,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "nodejs_eventloop_utilization_ratio{service_name=\"weather-api\"}",
+          "expr": "nodejs_eventloop_utilization_ratio{job=\"weather-api\"}",
           "legendFormat": "event loop"
         }
       ],
@@ -679,7 +773,7 @@
       "description": "How long work waits for its turn.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -712,9 +806,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "nodejs_eventloop_delay_p99_seconds{service_name=\"weather-api\"}",
+          "expr": "nodejs_eventloop_delay_p99_seconds{job=\"weather-api\"}",
           "legendFormat": "99% within"
         }
       ],
@@ -736,7 +830,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "${metrics}"
       },
       "interval": "5s",
       "gridPos": {
@@ -769,9 +863,9 @@
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${metrics}"
           },
-          "expr": "sum(v8js_memory_heap_used_bytes{service_name=\"weather-api\"})",
+          "expr": "sum(v8js_memory_heap_used_bytes{job=\"weather-api\"})",
           "legendFormat": "heap"
         }
       ],
@@ -790,10 +884,10 @@
       "id": 14,
       "type": "table",
       "title": "Slow requests (over 100 ms)",
-      "description": "Open one to see each step. Empty unless the backend was started with TRACE_SHARE, such as 0.05 for 1 request in 20. The charts above count every request.",
+      "description": "Open one to see each step. Local only, and empty unless the backend was started with TRACE_SHARE, such as 0.05 for 1 request in 20. The charts above count every request.",
       "datasource": {
         "type": "tempo",
-        "uid": "tempo"
+        "uid": "${traces}"
       },
       "gridPos": {
         "x": 0,
@@ -806,7 +900,7 @@
           "refId": "A",
           "datasource": {
             "type": "tempo",
-            "uid": "tempo"
+            "uid": "${traces}"
           },
           "queryType": "traceql",
           "query": "{resource.service.name=\"weather-api\" && trace:duration > 100ms}",

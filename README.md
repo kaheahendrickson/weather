@@ -150,6 +150,9 @@ featured cities, run `npm run featured` in a Railway shell (`railway ssh`).
 Vercel's firewall also allows one rate-limit rule on the free plan, set in its dashboard:
 100 requests a minute per address on `/api` is a good start.
 
+**Dashboard, optional.** The backend can send its measurements to Grafana Cloud. It sends nothing until
+you [set it up](observability/README.md#on-grafana-cloud-for-the-live-app).
+
 **After the first deployment**, check that the backend's own address answers 403 on `/api/locations`,
 and that the visitor's address arrives, so that each visitor gets their own limit.
 
@@ -164,7 +167,7 @@ backend/src/access/         trusted proxy and limits per visitor
 backend/src/locations/      featured cities: routes, rules and SQLite storage
 backend/src/open-meteo/     geocoding and forecast client, its cache and call limits
 fake-open-meteo/            stand-in for Open-Meteo, for stress and error tests
-observability/              local dashboard for stress tests
+observability/              dashboard, for stress tests and the live app
 frontend/src/useCities.ts   both lists of cities, their weather, and the actions on them
 frontend/src/ownCities.ts   the visitor's own cities in local storage
 frontend/src/App.tsx        page shell, and the choice between the two layouts
