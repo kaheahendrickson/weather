@@ -1,5 +1,11 @@
 # Weather
 
+**Live site:** https://weather-peach-two-90.vercel.app. The first visit after a quiet spell can take a few
+seconds, because the free backend sleeps when idle.
+
+**About the build:** [session recap](https://claude.ai/artifact/5rnf6fdnXb4ovbKSD6uVGz) and
+[self-evaluation](https://claude.ai/artifact/RULeJXH8yNAEvGAj3mHuML).
+
 Add cities by name and see the current weather and a 5-day forecast for each.
 Your cities are saved in your browser. The backend can also show everyone a list of featured
 cities, which starts empty.
