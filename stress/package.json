@@ -1,0 +1,11 @@
+{
+  "name": "weather-stress",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stress": "node run.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

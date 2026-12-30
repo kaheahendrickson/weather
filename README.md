@@ -46,7 +46,8 @@ npm test
 GitHub Actions runs these, a type check, the fake's tests and the frontend build on every pull request.
 
 **Stress and error tests** run against a [fake Open-Meteo](fake-open-meteo/README.md), with delays and
-outages you switch on while it runs. A [local dashboard](observability/README.md) charts them.
+outages you switch on while it runs. [Ready-made stress tests](stress/README.md) send many pretend visitors,
+and a [local dashboard](observability/README.md) charts them.
 
 ## API
 
@@ -176,6 +177,7 @@ backend/src/locations/      featured cities: routes, rules and SQLite storage
 backend/src/open-meteo/     geocoding and forecast client, its cache and call limits
 backend/test/               tests, and a check that the API and frontend types match
 fake-open-meteo/            stand-in for Open-Meteo, for stress and error tests
+stress/                     stress tests with k6, and one real page in Chrome
 observability/              dashboard, for stress tests and the live app
 frontend/src/useCities.ts   both lists of cities, their weather, and the actions on them
 frontend/src/ownCities.ts   the visitor's own cities in local storage
