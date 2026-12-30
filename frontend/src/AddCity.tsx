@@ -1,151 +1,141 @@
 import { ExclamationCircleIcon } from '@heroicons/react/16/solid'
-import { MagnifyingGlassIcon } from '@heroicons/react/20/solid'
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { searchCities, type Place } from './api'
-import { errorMessage, regionLabel } from './format'
+import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/20/solid'
+import { useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent } from 'react'
+import type { Place } from './api'
+import { regionLabel } from './format'
+import { useCitySearch } from './useCitySearch'
 
-interface Props {
+export interface AddCityProps {
+  savedPlaceIds: Set<number>
   onAdd: (query: string, placeId?: number) => Promise<void>
 }
 
-const SEARCH_DELAY_MS = 250
-
-export function AddCity({ onAdd }: Props) {
-  const [query, setQuery] = useState('')
-  // Matches remember the query they belong to, so stale ones are never offered.
-  const [found, setFound] = useState<{ query: string; places: Place[] }>({ query: '', places: [] })
+/** Desktop: a search field with a suggestion menu, and a button. */
+export function AddCity({ savedPlaceIds, onAdd }: AddCityProps) {
+  const search = useCitySearch(onAdd)
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(-1)
-  const [adding, setAdding] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [activeId, setActiveId] = useState<number | null>(null)
 
-  const trimmed = query.trim()
-  const matches = open && !adding && found.query === trimmed ? found.places : []
+  const matches = open && !search.adding ? (search.result?.places ?? []) : []
+  const active = matches.find((place) => place.placeId === activeId)
 
-  useEffect(() => {
-    if (trimmed.length < 2) return
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      searchCities(trimmed, controller.signal)
-        .then((places) => {
-          setFound({ query: trimmed, places })
-          setActive(-1)
-        })
-        // Suggestions are a convenience. If they fail, submitting still works
-        // and reports the real error.
-        .catch(() => {})
-    }, SEARCH_DELAY_MS)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [trimmed])
-
-  async function add(place?: Place) {
-    if (adding) return
-    if (!trimmed) {
-      setError('Enter a city name.')
-      return
-    }
-    setAdding(true)
-    setError(null)
-    try {
-      await onAdd(trimmed, place?.place_id)
-      setQuery('')
-    } catch (e) {
-      setError(errorMessage(e))
-    } finally {
-      setAdding(false)
-      setOpen(false)
-      setActive(-1)
-    }
+  function close() {
+    setOpen(false)
+    setActiveId(null)
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    void add(matches[active])
+  async function add(place?: Place) {
+    await search.add(place)
+    close()
   }
 
   function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      setOpen(false)
-      setActive(-1)
-    } else if (matches.length > 0 && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-      event.preventDefault()
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      // -1 means "nothing highlighted", so there are length + 1 positions.
-      const positions = matches.length + 1
-      setActive(((active + 1 + step + positions) % positions) - 1)
-    }
+    if (event.key === 'Escape') return close()
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    // null is the position where nothing is highlighted.
+    const stops = [
+      null,
+      ...matches.map((place) => place.placeId).filter((id) => !savedPlaceIds.has(id)),
+    ]
+    if (stops.length === 1) return
+    event.preventDefault()
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    const next = stops.indexOf(active?.placeId ?? null) + step
+    setActiveId(stops.at(next % stops.length) ?? null)
   }
 
   return (
-    <form className="add-city field" onSubmit={handleSubmit}>
-      <label className="field-label" htmlFor="city">
+    <form
+      className="w-add"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault()
+        void add(active)
+      }}
+    >
+      <div className="field">
+        <CityInput
+          error={search.error}
+          role="combobox"
+          value={search.text}
+          readOnly={search.adding}
+          aria-expanded={matches.length > 0}
+          aria-controls="city-matches"
+          aria-autocomplete="list"
+          aria-activedescendant={active ? `city-${active.placeId}` : undefined}
+          onChange={(event) => {
+            search.setText(event.target.value)
+            setOpen(true)
+            setActiveId(null)
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={close}
+          onKeyDown={handleKeyDown}
+        />
+        <div className="menu w-suggest" hidden={matches.length === 0}>
+          <ul id="city-matches" role="listbox" aria-label="Matching cities">
+            {matches.map((place) => {
+              const saved = savedPlaceIds.has(place.placeId)
+              return (
+                <li
+                  key={place.placeId}
+                  id={`city-${place.placeId}`}
+                  className={`menu-item ${place === active ? 'is-hover' : ''}`}
+                  role="option"
+                  aria-selected={place === active}
+                  aria-disabled={saved}
+                  // Keep focus in the field, so blur doesn't close the menu first.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActiveId(saved ? null : place.placeId)}
+                  onClick={saved ? undefined : () => void add(place)}
+                >
+                  <span>
+                    <span className="strong">{place.name}</span>
+                    <span className="tertiary truncate">{regionLabel(place)}</span>
+                  </span>
+                  {saved && <span className="tag">Already saved</span>}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </div>
+      <button type="submit" className="btn btn-primary" disabled={search.adding}>
+        <PlusIcon className="icon" />
+        {search.adding ? 'Adding' : 'Add city'}
+      </button>
+    </form>
+  )
+}
+
+type CityInputProps = InputHTMLAttributes<HTMLInputElement> & { error: string | null }
+
+export function CityInput({ error, ...props }: CityInputProps) {
+  return (
+    <>
+      <label className="sr-only" htmlFor="city">
         City
       </label>
-      <div className="add-city-row">
-        <div className="combobox">
-          <span className="affix has-icon">
-            <MagnifyingGlassIcon className="icon affix-start" />
-            <input
-              id="city"
-              className="input"
-              type="text"
-              role="combobox"
-              autoComplete="off"
-              maxLength={100}
-              placeholder="Chicago, Tokyo, Lagos…"
-              value={query}
-              readOnly={adding}
-              aria-expanded={matches.length > 0}
-              aria-controls="city-matches"
-              aria-autocomplete="list"
-              aria-activedescendant={active >= 0 ? `city-match-${active}` : undefined}
-              aria-invalid={error !== null}
-              aria-describedby={error ? 'city-error' : undefined}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setOpen(true)
-                setActive(-1)
-                setError(null)
-              }}
-              onFocus={() => setOpen(true)}
-              onBlur={() => setOpen(false)}
-              onKeyDown={handleKeyDown}
-            />
-          </span>
-          <div className="menu" hidden={matches.length === 0}>
-            <ul id="city-matches" role="listbox" aria-label="Matching cities">
-              {matches.map((place, index) => (
-                <li
-                  key={place.place_id}
-                  id={`city-match-${index}`}
-                  className={`menu-item ${index === active ? 'is-hover' : ''}`}
-                  role="option"
-                  aria-selected={index === active}
-                  // Keep focus in the input so blur doesn't close the list first.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => void add(place)}
-                >
-                  <span>{place.name}</span>
-                  <span className="tertiary truncate">{regionLabel(place)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-        <button type="submit" className="btn btn-primary" disabled={adding}>
-          {adding ? 'Adding…' : 'Add city'}
-        </button>
-      </div>
+      <span className="affix has-icon">
+        <MagnifyingGlassIcon className="icon affix-start" />
+        <input
+          id="city"
+          className="input"
+          type="text"
+          enterKeyHint="search"
+          autoComplete="off"
+          maxLength={100}
+          placeholder="City name"
+          aria-invalid={error !== null}
+          aria-describedby={error ? 'city-error' : undefined}
+          {...props}
+        />
+      </span>
       {error && (
-        <p id="city-error" className="field-error" role="alert">
+        <p className="field-error" id="city-error" role="alert">
           <ExclamationCircleIcon className="icon icon-sm" />
-          {error}
+          <span>{error}</span>
         </p>
       )}
-    </form>
+    </>
   )
 }

@@ -1,5 +1,5 @@
 export interface Place {
-  place_id: number
+  placeId: number
   name: string
   region: string | null
   country: string | null
@@ -13,20 +13,20 @@ export interface Weather {
   current: {
     time: string
     temperature: number | null
-    feels_like: number | null
+    feelsLike: number | null
     humidity: number | null
-    wind_speed: number | null
-    weather_code: number | null
+    windSpeed: number | null
+    weatherCode: number | null
     description: string
-    is_day: boolean
+    isDay: boolean
   }
   daily: {
     date: string
-    weather_code: number | null
+    weatherCode: number | null
     description: string
     high: number | null
     low: number | null
-    precipitation_chance: number | null
+    precipitationChance: number | null
   }[]
 }
 
@@ -56,8 +56,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     // Vite's proxy answers with an empty 5xx when the backend is down.
     const fallback =
       response.status >= 500 ? SERVER_DOWN : 'Something went wrong. Try again in a minute.'
-    const detail = body?.detail
-    throw new ApiError(typeof detail === 'string' ? detail : fallback, response.status)
+    // The API sends one message, or a list of them for invalid input.
+    const [message = fallback] = [body?.message].flat()
+    throw new ApiError(message, response.status)
   }
   return body as T
 }
@@ -71,10 +72,14 @@ export const addLocation = (query: string, placeId?: number) =>
   request<SavedLocation>('/locations', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, place_id: placeId }),
+    body: JSON.stringify({ query, placeId }),
   })
 
 export const removeLocation = (id: number) =>
   request<void>(`/locations/${id}`, { method: 'DELETE' })
+
+/** Undoes the latest removal. */
+export const restoreLocation = (id: number) =>
+  request<SavedLocation>(`/locations/${id}/restore`, { method: 'POST' })
 
 export const getWeather = (id: number) => request<Weather>(`/locations/${id}/weather`)
