@@ -1,5 +1,5 @@
 import type { Weather } from './api'
-import { percent, precipitationKind, temperature, weekday, windSpeed, type Unit } from './format'
+import { percent, temperature, weekday, windSpeed, type Unit } from './format'
 import { WeatherIcon } from './WeatherIcon'
 
 const LIKELY = 50
@@ -16,7 +16,7 @@ export function Facts({ weather: { current, daily }, unit }: Props) {
   return (
     <dl className="w-facts">
       <div>
-        <dt>Chance of {precipitationKind(daily[0]?.weatherCode ?? null)}</dt>
+        <dt>Chance of {daily[0]?.precipitationKind ?? 'rain'}</dt>
         <dd className="num">{percent(daily[0]?.precipitationChance ?? null)}</dd>
       </div>
       <div>
@@ -48,7 +48,7 @@ export function NextDays({ weather, unit }: Props) {
             className={`chance num ${isLikely(day.precipitationChance) ? 'likely' : ''}`}
           >
             {percent(day.precipitationChance)}
-            <span className="sr-only"> chance of {precipitationKind(day.weatherCode)}</span>
+            <span className="sr-only"> chance of {day.precipitationKind ?? 'rain'}</span>
           </span>
         </li>
       ))}
