@@ -73,6 +73,8 @@ and 503 when the backend is holding back calls to it.
   refreshing doesn't geocode again.
 - **Search results.** Open-Meteo's place data comes from GeoNames and includes islands, parks and
   airports. Only cities, towns and villages are offered, with those of known population first.
+  It also matches old and foreign names, so apart from the top match, places whose name doesn't
+  contain the searched words are left out.
 - **Ambiguous names.** There are many Springfields. Suggestions show the region and country, and
   submitting plain text takes the top match. The `featured` command also takes the top match,
   lists the others, and accepts a place id to pick one.

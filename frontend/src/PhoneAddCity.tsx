@@ -11,13 +11,7 @@ export function PhoneAddCity({
   onClose,
 }: AddCityProps & { onClose: () => void }) {
   const search = useCitySearch(onAdd)
-  const { query, result } = search
-
-  // There is no Add button here, so a search that finds nothing has to say so itself.
-  const noMatch =
-    query.length > 2 && result?.places.length === 0
-      ? `No city matches “${query}”. Check the spelling.`
-      : null
+  const { result } = search
 
   async function add(place?: Place) {
     if (await search.add(place)) onClose()
@@ -46,13 +40,18 @@ export function PhoneAddCity({
         >
           <div className="field">
             <CityInput
-              error={search.error ?? result?.error ?? noMatch}
+              error={search.error ?? search.problem}
               autoFocus
               value={search.text}
               readOnly={search.adding}
               onChange={(event) => search.setText(event.target.value)}
             />
           </div>
+          {search.searching && (
+            <p className="tertiary" role="status">
+              Searching
+            </p>
+          )}
           <ul className="list" aria-label="Matching cities">
             {result?.places.map((place) => {
               const saved = savedPlaceIds.has(place.placeId)

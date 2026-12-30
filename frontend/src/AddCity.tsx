@@ -17,6 +17,9 @@ export function AddCity({ savedPlaceIds, onAdd }: AddCityProps) {
   const [activeId, setActiveId] = useState<number | null>(null)
 
   const matches = open && !search.adding ? (search.result?.places ?? []) : []
+  // The form's own error, from pressing Add, says enough by itself.
+  const quiet = !open || search.adding || search.error !== null
+  const note = quiet ? null : search.searching ? 'Searching' : search.problem
   const active = matches.find((place) => place.placeId === activeId)
 
   function close() {
@@ -71,7 +74,12 @@ export function AddCity({ savedPlaceIds, onAdd }: AddCityProps) {
           onBlur={close}
           onKeyDown={handleKeyDown}
         />
-        <div className="menu w-suggest" hidden={matches.length === 0}>
+        <div className="menu w-suggest" hidden={matches.length === 0 && !note}>
+          {note && (
+            <p className="w-suggest-note" role="status">
+              {note}
+            </p>
+          )}
           <ul id="city-matches" role="listbox" aria-label="Matching cities">
             {matches.map((place) => {
               const saved = savedPlaceIds.has(place.placeId)
@@ -85,7 +93,11 @@ export function AddCity({ savedPlaceIds, onAdd }: AddCityProps) {
                   aria-disabled={saved}
                   // Keep focus in the field, so blur doesn't close the menu first.
                   onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => setActiveId(saved ? null : place.placeId)}
+                  // Only a pointer that moves picks a match. One that was already resting where
+                  // the menu opened must not change what Enter adds.
+                  onMouseMove={({ movementX, movementY }) => {
+                    if (movementX || movementY) setActiveId(saved ? null : place.placeId)
+                  }}
                   onClick={saved ? undefined : () => void add(place)}
                 >
                   <span>
