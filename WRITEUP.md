@@ -18,7 +18,8 @@ code. Good code is now cheap with AI, so I put more weight on checks that AI can
 
 I'm happy that this reached a live, safe and observable MVP within the three hours. In today's software
 environment it's crucial to move fast and securely. Ideas need to be launched quickly and tested for
-product-market fit, because failing fast and iterating rapidly lead to a higher chance of adoption.
+product-market fit, because failing fast and iterating rapidly lead to a higher chance of reaching your
+customers' needs.
 
 I'm also happy with the fake Open-Meteo service, which can add delays and outages on demand. Stress tests
 against it found a real problem: one visitor asking for many new cities left 48% of other visits missing a city. After the
