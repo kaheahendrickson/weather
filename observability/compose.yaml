@@ -1,0 +1,15 @@
+# Local dashboard for stress tests. Nothing here leaves this computer.
+services:
+  dashboard:
+    image: grafana/otel-lgtm:0.44.0
+    container_name: weather-dashboard
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3000}:3000'
+      - '127.0.0.1:4318:4318'
+    volumes:
+      - data:/data
+      - ./provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/weather.yaml:ro
+      - ./dashboard.json:/otel-lgtm/weather/dashboard.json:ro
+
+volumes:
+  data:

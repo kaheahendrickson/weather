@@ -81,8 +81,8 @@ export class OpenMeteoService {
   private readonly gate = new Gate(this.settings.limits);
 
   // Current conditions come from 15-minutely data, so asking more often gains little.
-  private readonly forecasts = this.cache<Forecast>(15 * MINUTE, 3 * HOUR);
-  private readonly searches = this.cache<Place[]>(24 * HOUR, 24 * HOUR);
+  private readonly forecasts = this.cache<Forecast>('forecast', 15 * MINUTE, 3 * HOUR);
+  private readonly searches = this.cache<Place[]>('search', 24 * HOUR, 24 * HOUR);
 
   constructor(private readonly budget: CallBudget) {}
 
@@ -106,9 +106,10 @@ export class OpenMeteoService {
   }
 
   /** Tests against the fake can shorten the cache, or turn it off with 0. */
-  private cache<T>(freshMs: number, fallbackMs: number) {
+  private cache<T>(name: string, freshMs: number, fallbackMs: number) {
     const { cacheMs = freshMs } = this.settings;
     return new SharedCache<T>({
+      name,
       freshMs: cacheMs,
       fallbackMs: cacheMs === 0 ? 0 : fallbackMs,
       retryMs: Math.min(MINUTE, cacheMs),

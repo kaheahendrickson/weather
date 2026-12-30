@@ -1,4 +1,13 @@
+import { metrics } from '@opentelemetry/api';
+
+// Does nothing unless the app was started with telemetry.ts.
+const lookups = metrics.getMeter('weather').createCounter('weather.cache.lookups', {
+  description: 'Cache lookups, by cache and by how each was answered',
+});
+
 interface Options {
+  /** Tells the caches apart on the dashboard. */
+  name: string;
   /** How long a copy is served without asking again. */
   freshMs: number;
   /** How old a copy may be and still stand in when loading a new one fails. */
@@ -36,12 +45,21 @@ export class SharedCache<T> {
     if (entry) {
       this.store(key, entry);
       const age = now - entry.fetchedAt;
-      if (age < this.options.freshMs) return { ...entry, stale: false };
-      if (age < this.options.fallbackMs && now < entry.retryAt) return { ...entry, stale: true };
+      if (age < this.options.freshMs) {
+        this.count('hit');
+        return { ...entry, stale: false };
+      }
+      if (age < this.options.fallbackMs && now < entry.retryAt) {
+        this.count('out of date');
+        return { ...entry, stale: true };
+      }
     }
 
     let pending = this.loading.get(key);
-    if (!pending) {
+    if (pending) {
+      this.count('shared a call');
+    } else {
+      this.count('called Open-Meteo');
       pending = this.refresh(key, load).finally(() => this.loading.delete(key));
       this.loading.set(key, pending);
     }
@@ -60,6 +78,10 @@ export class SharedCache<T> {
       entry.retryAt = now + this.options.retryMs;
       return { ...entry, stale: true };
     }
+  }
+
+  private count(result: string) {
+    lookups.add(1, { cache: this.options.name, result });
   }
 
   /** Saves the entry as the most recently used one, and drops the oldest if there are too many. */
