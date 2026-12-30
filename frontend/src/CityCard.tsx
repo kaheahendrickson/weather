@@ -21,8 +21,13 @@ export const byKeyboard = (event: MouseEvent) => event.detail === 0
 
 /** Desktop: one card per city. */
 export function CityCard({ place, weather, unit, now, onRetry, onRemove }: CityProps) {
-  const { data, failed, loading, retried } = weather
+  const { data, failed, loading, retried, unreadable } = weather
   const problem = failed && !data
+  let explanation = 'The weather service didn’t answer. The city is still saved.'
+  if (retried) explanation = 'The weather service still isn’t answering. Try again in a minute.'
+  if (unreadable) {
+    explanation = 'The weather arrived, but this page can’t read it. Try again in a minute.'
+  }
   return (
     <article
       id={`place-${place.placeId}`}
@@ -74,9 +79,7 @@ export function CityCard({ place, weather, unit, now, onRetry, onRemove }: CityP
           <div className="cell-stack">
             <p className="strong">No weather for {place.name} yet</p>
             <p className="secondary">
-              {retried
-                ? 'The weather service still isn’t answering. Try again in a minute.'
-                : 'The weather service didn’t answer. The city is still saved.'}
+              {explanation}
             </p>
           </div>
           <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={loading}>

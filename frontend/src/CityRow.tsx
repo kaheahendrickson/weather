@@ -15,9 +15,12 @@ export function CityRow(props: CityProps) {
 }
 
 function Row({ place, weather, unit, now, onRetry, onRemove }: CityProps) {
-  const { data, failed, loading, retried } = weather
+  const { data, failed, loading, retried, unreadable } = weather
 
   if (!data) {
+    let explanation = 'No weather yet. The service didn’t answer.'
+    if (retried) explanation = 'Still no answer. Try again in a minute.'
+    if (unreadable) explanation = 'This page can’t read its weather. Try again in a minute.'
     return failed ? (
       <div className="w-row w-row-line has-problem" role="status">
         <ExclamationTriangleIcon className="icon icon-lg w-warn" />
@@ -25,9 +28,7 @@ function Row({ place, weather, unit, now, onRetry, onRemove }: CityProps) {
           <span className="title-group">{place.name}</span>
           <span className="tertiary truncate">{shortRegion(place)}</span>
           <span className="secondary">
-            {retried
-              ? 'Still no answer. Try again in a minute.'
-              : 'No weather yet. The service didn’t answer.'}
+            {explanation}
           </span>
         </span>
         <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={loading}>

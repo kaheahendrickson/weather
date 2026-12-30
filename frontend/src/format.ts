@@ -14,21 +14,24 @@ export const regionLabel = (place: Place) =>
 export const shortRegion = ({ name, region, country }: Place) =>
   (region !== name && region) || country || ''
 
+/** False for a number that is missing, which the page shows as a dash. */
+const isNumber = (value: number | null): value is number => Number.isFinite(value)
+
 // The API always speaks metric; conversion is only a display concern.
 export function temperature(celsius: number | null, unit: Unit) {
-  if (celsius === null) return '–'
+  if (!isNumber(celsius)) return '–'
   const value = Math.round(unit === 'F' ? celsius * 1.8 + 32 : celsius)
   // A real minus sign, because a hyphen between a high and a low reads as a range.
   return `${value < 0 ? '−' : ''}${Math.abs(value)}°`
 }
 
 export function windSpeed(kmh: number | null, unit: Unit) {
-  if (kmh === null) return '–'
+  if (!isNumber(kmh)) return '–'
   return unit === 'F' ? `${Math.round(kmh / 1.609344)} mph` : `${Math.round(kmh)} km/h`
 }
 
 export const percent = (value: number | null) =>
-  value === null ? '–' : `${Math.round(value)}%`
+  isNumber(value) ? `${Math.round(value)}%` : '–'
 
 /** With the day, unless that is today. */
 export const updatedTime = (time: Date, now: number) =>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { AddCity } from './AddCity'
 import { CityCard } from './CityCard'
 import { CityRow } from './CityRow'
+import { ErrorBoundary } from './ErrorBoundary'
 import { updatedTime, type Unit } from './format'
 import { PhoneAddCity } from './PhoneAddCity'
 import { useCities, type Spotlight, type Toast } from './useCities'
@@ -152,16 +153,22 @@ export default function App() {
             <div className={phone ? undefined : 'w-grid'}>
               {cities.map(({ place, weather }) => {
                 const View = phone ? CityRow : CityCard
+                const props = {
+                  place,
+                  unit,
+                  now: app.now,
+                  onRetry: () => app.retry(place),
+                  onRemove: app.remover(place),
+                }
+                const unreadable = { loading: weather.loading, failed: true, unreadable: true }
                 return (
-                  <View
+                  <ErrorBoundary
                     key={place.placeId}
-                    place={place}
-                    weather={weather}
-                    unit={unit}
-                    now={app.now}
-                    onRetry={() => app.retry(place)}
-                    onRemove={app.remover(place)}
-                  />
+                    data={weather.data}
+                    fallback={<View {...props} weather={unreadable} />}
+                  >
+                    <View {...props} weather={weather} />
+                  </ErrorBoundary>
                 )
               })}
             </div>
@@ -226,6 +233,22 @@ export default function App() {
     </div>
   )
 }
+
+/** For an error outside the cities, which has nothing else to show. */
+export const BrokenPage = () => (
+  <main className="w-page">
+    <Message
+      icon={<ExclamationTriangleIcon className="icon icon-lg" />}
+      warning
+      text="Something went wrong on this page. Your cities are still saved."
+    >
+      <button type="button" className="btn btn-primary" onClick={() => location.reload()}>
+        <ArrowPathIcon className="icon" />
+        Reload
+      </button>
+    </Message>
+  </main>
+)
 
 interface MessageProps {
   icon: ReactNode

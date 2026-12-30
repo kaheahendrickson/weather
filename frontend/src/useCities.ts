@@ -26,6 +26,8 @@ export interface WeatherState {
   failed?: boolean
   /** The user asked again, and that failed too. */
   retried?: boolean
+  /** An answer came, but it can't be drawn. */
+  unreadable?: boolean
 }
 
 export interface City {
@@ -199,9 +201,9 @@ export function useCities() {
 
   // Cities can be fetched at different times. The oldest is true for all of them. Those
   // that couldn't be refreshed show their own time.
-  const fetchTimes = cities.flatMap(({ weather: { data, failed } }) =>
-    data && !failed ? [Date.parse(data.fetchedAt)] : [],
-  )
+  const fetchTimes = cities
+    .flatMap(({ weather: { data, failed } }) => (data && !failed ? [Date.parse(data.fetchedAt)] : []))
+    .filter(Number.isFinite)
 
   return {
     now,

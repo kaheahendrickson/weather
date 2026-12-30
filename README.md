@@ -79,8 +79,9 @@ and 503 when the backend is holding back calls to it.
   submitting plain text takes the top match. The `featured` command also takes the top match,
   lists the others, and accepts a place id to pick one.
 - **One weather request per city.** A failure affects one card and not the page. If a refresh
-  fails, the card keeps its last data and says it is out of date. The trade-off is more
-  requests than Open-Meteo's multi-location call would need.
+  fails, the card keeps its last data and says it is out of date. Data the page
+  can't draw also affects only its own card. The trade-off is more requests than Open-Meteo's
+  multi-location call would need.
 - **Undo.** Removing your own cities can be undone, which puts them back in the same place. One Undo
   covers every city removed since its message appeared.
 - **Two layouts.** Desktop shows a card per city. Below 640px, each city is a row that opens in
