@@ -3,13 +3,14 @@ import { ArrowPathIcon, XMarkIcon } from '@heroicons/react/20/solid'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import type { MouseEvent } from 'react'
 import type { Weather } from './api'
-import { cityTime, regionLabel, temperature, type Unit } from './format'
+import { cityNow, cityTime, regionLabel, temperature, type Unit } from './format'
 import type { City } from './useCities'
 import { Facts, NextDays } from './WeatherDetails'
 import { WeatherTile } from './WeatherIcon'
 
 export interface CityProps extends City {
   unit: Unit
+  now: number
   onRetry: () => void
   /** Left out when this visitor can't remove the city. */
   onRemove?: (byKeyboard: boolean) => void
@@ -19,8 +20,8 @@ export interface CityProps extends City {
 export const byKeyboard = (event: MouseEvent) => event.detail === 0
 
 /** Desktop: one card per city. */
-export function CityCard({ place, weather, unit, onRetry, onRemove }: CityProps) {
-  const { data, failed, loading } = weather
+export function CityCard({ place, weather, unit, now, onRetry, onRemove }: CityProps) {
+  const { data, failed, loading, retried } = weather
   const problem = failed && !data
   return (
     <article
@@ -34,12 +35,17 @@ export function CityCard({ place, weather, unit, onRetry, onRemove }: CityProps)
           <h3 className="title-group">{place.name}</h3>
           <span className="tertiary">{regionLabel(place)}</span>
           {data && !failed && (
-            <span className="tertiary detail num">{cityTime(data.current.time)}</span>
+            <span className="tertiary detail num">
+              {cityTime(cityNow(now, data.utcOffsetSeconds))}
+            </span>
           )}
           {data && failed && (
             <span className="w-stale detail" role="status">
               <SmallWarningIcon className="icon icon-sm" />
-              <span>Couldn’t refresh. From {cityTime(data.current.time)}.</span>
+              <span>
+                {retried ? 'Still no answer' : 'Couldn’t refresh'}. From{' '}
+                {cityTime(data.current.time)}.
+              </span>
               <button type="button" className="link" onClick={onRetry} disabled={loading}>
                 {loading ? 'Trying' : 'Try again'}
               </button>
@@ -68,7 +74,9 @@ export function CityCard({ place, weather, unit, onRetry, onRemove }: CityProps)
           <div className="cell-stack">
             <p className="strong">No weather for {place.name} yet</p>
             <p className="secondary">
-              The weather service didn’t answer. The city is still saved.
+              {retried
+                ? 'The weather service still isn’t answering. Try again in a minute.'
+                : 'The weather service didn’t answer. The city is still saved.'}
             </p>
           </div>
           <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={loading}>

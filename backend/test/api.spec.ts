@@ -50,6 +50,7 @@ const PLACES: Record<string, object[]> = {
   ],
 };
 const FORECAST = {
+  utc_offset_seconds: -21600,
   current: {
     time: '2026-01-05T09:15',
     temperature_2m: -3.4,
@@ -65,6 +66,7 @@ const FORECAST = {
     temperature_2m_max: [-1, 2.5],
     temperature_2m_min: [-8, -4],
     precipitation_probability_max: [90, null],
+    cloud_cover_mean: [95, 80],
   },
 };
 
@@ -209,9 +211,30 @@ test('reshapes the weather for the frontend', async () => {
     high: 2.5,
     low: -4,
     precipitationChance: null,
+    precipitationKind: 'rain',
   });
+  expect(body.utcOffsetSeconds).toBe(-21600);
   const sent = new URL(upstream.mock.lastCall![0]).searchParams;
   expect([sent.get('latitude'), sent.get('longitude')]).toEqual(['41.85', '-87.65']);
+});
+
+test.each<[string, number, number, number, object]>([
+  ['likely drizzle', 51, 60, 48, { weatherCode: 51, precipitationKind: 'rain' }],
+  ['unlikely drizzle on a clear day', 51, 8, 10, { weatherCode: 1 }],
+  ['unlikely drizzle under some cloud', 51, 8, 48, { weatherCode: 2, description: 'Partly cloudy' }],
+  ['unlikely snow on a grey day', 71, 12, 90, { weatherCode: 3, precipitationKind: 'snow' }],
+  ['fog', 45, 5, 48, { weatherCode: 45 }],
+])('shows a day with %s', async (_, code, chance, cloud, expected) => {
+  const { id } = await add('Chicago');
+  const daily = {
+    ...FORECAST.daily,
+    weather_code: [code, code],
+    precipitation_probability_max: [chance, chance],
+    cloud_cover_mean: [cloud, cloud],
+  };
+  forecast = () => Response.json({ ...FORECAST, daily });
+  const { body } = await api().get(`/api/locations/${id}/weather`).expect(200);
+  expect(body.daily[1]).toMatchObject(expected);
 });
 
 test.each<[string, () => Response]>([
@@ -281,20 +304,20 @@ describe('shared weather cache', () => {
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 
-  test('falls back to an older copy, and retries after a minute', async () => {
+  test('falls back to an older copy, and retries after 10 seconds', async () => {
     await api().get(url);
     forecast = down;
     at(20);
     const { body } = await api().get(url).expect(200);
     expect(body).toMatchObject({ fetchedAt: '2026-01-05T15:00:00.000Z', stale: true });
-    at(20.5);
+    at(20.1);
     expect((await api().get(url)).body.stale).toBe(true);
     expect(upstream).toHaveBeenCalledTimes(2);
 
     forecast = () => Response.json(FORECAST);
-    at(21);
+    at(20.2);
     expect((await api().get(url)).body).toMatchObject({
-      fetchedAt: '2026-01-05T15:21:00.000Z',
+      fetchedAt: '2026-01-05T15:20:12.000Z',
       stale: false,
     });
   });

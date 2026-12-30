@@ -89,6 +89,11 @@ and 503 when the backend is holding back calls to it.
   at the same moment share one call. If Open-Meteo is down, a copy up to 3 hours old is shown and
   marked as out of date. Searches are kept for 24 hours. A restart empties the cache, and each
   server process would have its own.
+- **Staying current.** An open page asks for new weather every 15 minutes while it is visible, and
+  every 5 minutes for a city that couldn't be refreshed. After a failure, the backend asks
+  Open-Meteo again after 10 seconds at the earliest, or later when it has paused its calls.
+- **Daily icons.** Open-Meteo's code for a day is its most severe moment. When rain or snow is less
+  than 20% likely, the icon shows the day's cloud cover instead.
 - **Units.** The API is metric. The °F/°C switch converts in the browser and is remembered there.
   It starts on °F for US English browsers and °C for others.
 

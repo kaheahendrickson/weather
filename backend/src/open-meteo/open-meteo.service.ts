@@ -1,6 +1,6 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { BusyException, CallBudget, Purpose } from './call-budget.js';
-import { describe } from './conditions.js';
+import { dayCode, describe, isSnow } from './conditions.js';
 import { Gate, OutageError, RefusedError } from './gate.js';
 import { Place } from './place.js';
 import { readSettings } from './settings.js';
@@ -36,7 +36,8 @@ export const round = (degrees: number) => Math.round(degrees * 100) / 100;
 
 export type Coordinates = Pick<Place, 'latitude' | 'longitude'>;
 
-const MINUTE = 60_000;
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 
 interface GeocodingMatch {
@@ -56,6 +57,7 @@ interface GeocodingResponse {
 }
 
 interface ForecastResponse {
+  utc_offset_seconds: number;
   current: {
     time: string;
     temperature_2m: number | null;
@@ -71,6 +73,7 @@ interface ForecastResponse {
     temperature_2m_max: (number | null)[];
     temperature_2m_min: (number | null)[];
     precipitation_probability_max: (number | null)[];
+    cloud_cover_mean: (number | null)[];
   };
 }
 
@@ -111,7 +114,8 @@ export class OpenMeteoService {
     return new SharedCache<T>({
       freshMs: cacheMs,
       fallbackMs: cacheMs === 0 ? 0 : fallbackMs,
-      retryMs: Math.min(MINUTE, cacheMs),
+      // Short, so that "Try again" soon works. The gate protects Open-Meteo in a longer outage.
+      retryMs: Math.min(10 * SECOND, cacheMs),
       maxEntries: 1000,
     });
   }
@@ -151,11 +155,12 @@ export class OpenMeteoService {
         current:
           'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day',
         daily:
-          'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+          'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,cloud_cover_mean',
         timezone: 'auto',
         forecast_days: FORECAST_DAYS,
       },
-      ({ current, daily }: ForecastResponse) => ({
+      ({ current, daily, utc_offset_seconds }: ForecastResponse) => ({
+        utcOffsetSeconds: utc_offset_seconds,
         current: {
           time: current.time,
           temperature: current.temperature_2m,
@@ -168,14 +173,18 @@ export class OpenMeteoService {
         },
         // Open-Meteo sends one array per field. Turn them into one object per day.
         daily: daily.time.map((date, day) => {
-          const weatherCode = daily.weather_code[day] ?? null;
+          const worstCode = daily.weather_code[day] ?? null;
+          const precipitationChance = daily.precipitation_probability_max[day] ?? null;
+          const cloudCover = daily.cloud_cover_mean[day] ?? null;
+          const weatherCode = dayCode(worstCode, precipitationChance, cloudCover);
           return {
             date,
             weatherCode,
             description: describe(weatherCode),
             high: daily.temperature_2m_max[day] ?? null,
             low: daily.temperature_2m_min[day] ?? null,
-            precipitationChance: daily.precipitation_probability_max[day] ?? null,
+            precipitationChance,
+            precipitationKind: isSnow(worstCode) ? 'snow' : 'rain',
           };
         }),
       }),

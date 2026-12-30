@@ -26,6 +26,7 @@ const FORECAST = {
     temperature_2m_max: [1],
     temperature_2m_min: [0],
     precipitation_probability_max: [0],
+    cloud_cover_mean: [50],
   },
 };
 

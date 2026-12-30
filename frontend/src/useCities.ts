@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   getFeaturedWeather,
   getWeather,
@@ -10,12 +10,23 @@ import {
 } from './api'
 import { errorMessage, regionLabel } from './format'
 import { MAX_OWN_CITIES, readOwnCities, watchOwnCities, writeOwnCities } from './ownCities'
+import { useNow } from './useNow'
+
+const MINUTE = 60_000
+// The backend has a new copy after this long.
+const REFRESH_MS = 15 * MINUTE
+// Also the wait after a failure, so an outage doesn't use up the visitor's request limit.
+const MIN_REFRESH_GAP_MS = 5 * MINUTE
+// Long enough to see that a retry happened, when the answer comes at once.
+const MIN_RETRY_MS = 600
 
 export interface WeatherState {
   loading: boolean
   /** Kept while refreshing and after a failed refresh, so a city never blanks. */
   data?: Weather
   failed?: boolean
+  /** The user asked again, and that failed too. */
+  retried?: boolean
 }
 
 export interface City {
@@ -60,16 +71,23 @@ export function useCities() {
   const [toast, setToast] = useState<Toast | null>(null)
   const [spotlight, setSpotlight] = useState<Spotlight | null>(null)
 
+  const now = useNow()
+  const askedAt = useRef(new Map<number, number>())
+
   // Each city loads on its own, so one failure doesn't take down the others.
-  const loadWeather = useCallback(async (place: Place | FeaturedCity) => {
+  const loadWeather = useCallback(async (place: Place | FeaturedCity, retry = false) => {
+    askedAt.current.set(place.placeId, Date.now())
     const update = (state: WeatherState) =>
       setWeather((all) => ({ ...all, [place.placeId]: { ...all[place.placeId], ...state } }))
     update({ loading: true })
+    const pause = new Promise((resolve) => setTimeout(resolve, retry ? MIN_RETRY_MS : 0))
     try {
       const data = await (isFeatured(place) ? getFeaturedWeather(place.id) : getWeather(place))
-      update({ loading: false, data, failed: data.stale })
+      await pause
+      update({ loading: false, data, failed: data.stale, retried: retry && data.stale })
     } catch {
-      update({ loading: false, failed: true })
+      await pause
+      update({ loading: false, failed: true, retried: retry })
     }
   }, [])
 
@@ -100,6 +118,21 @@ export function useCities() {
   useEffect(() => {
     missing.forEach((place) => void loadWeather(place))
   }, [missing.map((place) => place.placeId).join()])
+
+  // Keeps a page that stays open up to date. `now` only moves while the page is visible.
+  useEffect(() => {
+    for (const place of shown) {
+      const state = weather[place.placeId]
+      if (!state || state.loading) continue
+      const sinceAsked = Date.now() - (askedAt.current.get(place.placeId) ?? 0)
+      const age = state.data ? Date.now() - Date.parse(state.data.fetchedAt) : Infinity
+      const due = state.failed || age >= REFRESH_MS
+      // The last part is for a computer whose clock is behind the server's.
+      if ((due && sinceAsked >= MIN_REFRESH_GAP_MS) || sinceAsked >= REFRESH_MS) {
+        void loadWeather(place)
+      }
+    }
+  }, [now])
 
   /** Reads the list again first, because another tab may have changed it. */
   function changeOwn(change: (places: Place[]) => Place[]) {
@@ -172,6 +205,7 @@ export function useCities() {
   )
 
   return {
+    now,
     ready,
     own: ready ? visibleOwn.map(withWeather) : [],
     featured: (featured ?? []).map(withWeather),
@@ -184,7 +218,7 @@ export function useCities() {
     spotlight,
     clearSpotlight: useCallback(() => setSpotlight(null), []),
     loadFeatured,
-    loadWeather,
+    retry: (place: Place | FeaturedCity) => void loadWeather(place, true),
     refresh: () => shown.forEach((place) => void loadWeather(place)),
     add,
     /** Undefined for a featured city, which visitors can't remove. */

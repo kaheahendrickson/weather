@@ -1,5 +1,4 @@
 import type { Place } from './api'
-import { isSnow } from './WeatherIcon'
 
 export type Unit = 'C' | 'F'
 
@@ -10,6 +9,10 @@ export const regionLabel = (place: Place) =>
   [place.region, place.country]
     .filter((part) => part && part !== place.name)
     .join(', ')
+
+/** Just enough to tell two cities with the same name apart. */
+export const shortRegion = ({ name, region, country }: Place) =>
+  (region !== name && region) || country || ''
 
 // The API always speaks metric; conversion is only a display concern.
 export function temperature(celsius: number | null, unit: Unit) {
@@ -27,10 +30,17 @@ export function windSpeed(kmh: number | null, unit: Unit) {
 export const percent = (value: number | null) =>
   value === null ? '–' : `${Math.round(value)}%`
 
-export const precipitationKind = (code: number | null) => (isSnow(code) ? 'snow' : 'rain')
+/** With the day, unless that is today. */
+export const updatedTime = (time: Date, now: number) =>
+  time.toLocaleString([], {
+    weekday: time.toDateString() === new Date(now).toDateString() ? undefined : 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
 
-export const clockTime = (time: Date) =>
-  time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+/** What the clock in the city says now, in the shape Open-Meteo sends times. */
+export const cityNow = (now: number, utcOffsetSeconds: number) =>
+  new Date(now + utcOffsetSeconds * 1000).toISOString().slice(0, 16)
 
 // Open-Meteo sends times that are already local to the city, with no offset.
 // Reading and printing them as UTC keeps the browser's own time zone out of it.
