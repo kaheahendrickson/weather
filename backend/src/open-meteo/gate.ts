@@ -3,7 +3,11 @@ import { BusyException } from './call-budget.js';
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const MAX_RUNNING = 10;
+// The other places are kept for the featured cities, so visitors can't hold those up.
+const MAX_RUNNING_FOR_VISITORS = 8;
+// In each line. The featured cities have their own.
 const MAX_WAITING = 40;
+const LONGEST_WAIT = 5 * SECOND;
 const FAILURES_BEFORE_PAUSE = 5;
 const FAILURE_PAUSE = 30 * SECOND;
 const FIRST_REFUSAL_PAUSE = MINUTE;
@@ -21,21 +25,23 @@ export class OutageError extends Error {}
 
 /**
  * Runs a few calls at a time, and stops calling for a while when Open-Meteo refuses or keeps
- * failing. Callers over the limit wait in a short line, and are turned away when it is full.
+ * failing. Callers over the limit wait in a short line, and are turned away when it is full or
+ * takes too long. Calls for the featured cities go first.
  */
 export class Gate {
   private running = 0;
-  private readonly waiting: (() => void)[] = [];
+  private readonly waitingFeatured: (() => void)[] = [];
+  private readonly waitingVisitors: (() => void)[] = [];
   private pausedUntil = 0;
   private failures = 0;
   private refusals = 0;
 
   constructor(private readonly enabled: boolean) {}
 
-  async run<T>(call: () => Promise<T>): Promise<T> {
+  async run<T>(call: () => Promise<T>, featured = false): Promise<T> {
     if (!this.enabled) return call();
     this.checkPause();
-    await this.enter();
+    await this.enter(featured);
     try {
       // It may have been paused while this call was waiting.
       this.checkPause();
@@ -55,20 +61,34 @@ export class Gate {
     if (Date.now() < this.pausedUntil) throw new BusyException();
   }
 
-  private async enter() {
-    if (this.running < MAX_RUNNING) {
+  private async enter(featured: boolean) {
+    if (this.running < (featured ? MAX_RUNNING : MAX_RUNNING_FOR_VISITORS)) {
       this.running++;
       return;
     }
-    if (this.waiting.length >= MAX_WAITING) throw new BusyException();
-    // The call that finishes hands its place over, so `running` stays the same.
-    await new Promise<void>((resolve) => this.waiting.push(resolve));
+    const line = featured ? this.waitingFeatured : this.waitingVisitors;
+    if (line.length >= MAX_WAITING) throw new BusyException();
+    await new Promise<void>((resolve, reject) => {
+      const start = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        line.splice(line.indexOf(start), 1);
+        reject(new BusyException());
+      }, LONGEST_WAIT);
+      line.push(start);
+    });
   }
 
   private leave() {
-    const next = this.waiting.shift();
-    if (next) next();
-    else this.running--;
+    this.running--;
+    const next =
+      this.waitingFeatured.shift() ??
+      (this.running < MAX_RUNNING_FOR_VISITORS ? this.waitingVisitors.shift() : undefined);
+    if (!next) return;
+    this.running++;
+    next();
   }
 
   private note(error: unknown) {

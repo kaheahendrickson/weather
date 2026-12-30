@@ -40,17 +40,11 @@ export class LocationsService {
   }
 
   remove(id: number): void {
-    if (!this.locations.remove(id)) throw this.notSaved();
+    if (!this.locations.remove(id)) throw new NotFoundException('That city isn’t featured.');
   }
 
-  async weather(id: number): Promise<Weather> {
-    const location = this.locations.findOne(id);
-    if (!location) throw this.notSaved();
-    return this.openMeteo.forecast(location, 'featured');
-  }
-
-  /** The weather of any place, for cities that visitors keep in their own browser. */
-  weatherAt(place: Coordinates): Promise<Weather> {
+  /** The weather of any place: a featured city, or one that a visitor keeps in their browser. */
+  weather(place: Coordinates): Promise<Weather> {
     // Visitors can't use up the calls set aside for the featured cities by asking for the same ones.
     const featured = this.locations
       .findAll()
@@ -66,9 +60,5 @@ export class LocationsService {
     if (this.limits && this.locations.findAll().length >= MAX_CITIES) {
       throw new ConflictException(`The list is full at ${MAX_CITIES} cities. Remove one first.`);
     }
-  }
-
-  private notSaved() {
-    return new NotFoundException('That city isn’t featured.');
   }
 }

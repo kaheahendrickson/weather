@@ -28,9 +28,9 @@ export const SEARCH_LIMIT = Throttle({
   day: { limit: 1_000, ttl: DAY },
 });
 
-/** Weather for any place, so a script could keep asking for new ones. */
+/** Weather for any place, so a script could keep asking for new ones. A page can show 40 cities. */
 export const ANY_PLACE_LIMIT = Throttle({
-  minute: { limit: 120, ttl: MINUTE },
-  hour: { limit: 600, ttl: HOUR },
-  day: { limit: 1_000, ttl: DAY },
+  minute: { limit: 240, ttl: MINUTE },
+  hour: { limit: 1_200, ttl: HOUR },
+  day: { limit: 2_000, ttl: DAY },
 });

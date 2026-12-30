@@ -1,5 +1,4 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
-import { Weather } from '../open-meteo/weather.js';
+import { Controller, Get } from '@nestjs/common';
 import { Location } from './location.js';
 import { LocationsService } from './locations.service.js';
 
@@ -11,10 +10,5 @@ export class LocationsController {
   @Get()
   list(): Location[] {
     return this.locations.list();
-  }
-
-  @Get(':id/weather')
-  weather(@Param('id', ParseIntPipe) id: number): Promise<Weather> {
-    return this.locations.weather(id);
   }
 }
