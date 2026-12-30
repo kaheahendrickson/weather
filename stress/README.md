@@ -17,13 +17,14 @@ Then run a test from this folder:
 | Command | What happens | It passes when | Takes |
 | --- | --- | --- | --- |
 | `npm run stress -- rising` | 25 visits a second, doubling up to 1,600, without limits | It has no pass or fail. It stops when the app gets too slow, and the last good row is the result | Up to 2.5 min |
+| `npm run stress -- capacity` | The same up to 1,200, with the live limits and only cities that are already saved | As `rising` | Up to 3 min |
 | `npm run stress -- busy` | 1 to 16 visits a second, with the live limits | Up to 4 a second all is well, and later nothing worse than "busy" | 5 min |
 | `npm run stress -- greedy` | One visitor asks for 20 new cities a second | Everyone else is served as before | 3.5 min |
 | `npm run stress -- outage` | Open-Meteo gets slow, goes down and returns | Every city keeps showing weather, and all is current again in the end | 4.5 min |
 | `npm run stress -- soak` | 10 visits a second for an hour | It stays quick, and memory stops growing | 1 hour |
 
 "All is well" means that 95% of visits have all their weather within 500 ms, and fewer than 1% miss
-any. `--rates 50,100,200` changes the steps of `rising` and `busy`, and `--minutes 10` shortens `soak`.
+any. `--rates 50,100,200` changes the steps of `rising`, `capacity` and `busy`, and `--minutes 10` shortens `soak`.
 Set `K6` to where k6 is if it isn't on the `PATH`.
 
 A summary, the backend's log, and pictures of the page in `busy` and `outage` go to `results/`. When the

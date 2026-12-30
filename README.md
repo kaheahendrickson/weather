@@ -1,7 +1,8 @@
 # Weather
 
-See the current weather and a 5-day forecast for a list of featured cities, and add your own.
-Your own cities stay in your browser.
+Add cities by name and see the current weather and a 5-day forecast for each.
+Your cities are saved in your browser. The backend can also show everyone a list of featured
+cities, which starts empty.
 NestJS backend, React + Vite frontend, data from [Open-Meteo](https://open-meteo.com/).
 No API key needed.
 
@@ -25,7 +26,7 @@ npm install
 npm run dev
 ```
 
-**To change the featured cities**, use the command line in the `backend` folder, after the backend
+**To add or change featured cities**, use the command line in the `backend` folder, after the backend
 has been started or built once. The page shows the change when it is reloaded.
 
 ```sh
@@ -112,9 +113,9 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | --- | --- |
 | All calls to Open-Meteo | 480 a minute, 4,000 an hour, 8,000 a day |
 | Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 2,800 a day each |
-| Searches per visitor | 40 a minute, 200 an hour, 1,000 a day |
+| Searches per visitor | 40 a minute, 200 an hour or a day |
 | Weather per visitor | 240 a minute, 1,200 an hour, 2,000 a day |
-| Of those, forecasts that no saved copy can answer | 30 a minute, 240 an hour, 800 a day |
+| Of those, forecasts that no saved copy can answer | 30 a minute, 240 an hour, 300 a day |
 | Any other route per visitor | 120 a minute, 2,000 an hour, 10,000 a day |
 | Featured cities | 20 |
 | Calls to Open-Meteo at once | 10, of which 2 are only for the featured cities |

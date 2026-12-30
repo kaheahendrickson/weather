@@ -25,6 +25,8 @@ const TROUBLE_SHARE = 0.01;
 // What a visit is like: how many saved cities at most, and how many of those are rare.
 const VISITS = {
   rising: { popular: 100, rare: 0.2 },
+  // Only saved cities, so that the backend is the limit and not the allowance for Open-Meteo.
+  capacity: { popular: 100, rare: 0 },
   busy: { popular: 100, rare: 0.2 },
   greedy: { popular: 100, rare: 0.2 },
   outage: { popular: 20, rare: 0 },
@@ -90,6 +92,8 @@ function plan() {
   switch (TEST) {
     case 'rising':
       return steps([25, 50, 100, 200, 400, 800, 1600], 20);
+    case 'capacity':
+      return steps([50, 100, 200, 300, 400, 600, 800, 1200], 20);
     case 'busy': {
       const scenarios = steps([1, 2, 4, 8, 16], 60);
       return { ...scenarios, page: watcher(60 * Object.keys(scenarios).length) };
@@ -137,6 +141,7 @@ function passMarks() {
   };
   switch (TEST) {
     case 'rising':
+    case 'capacity':
       for (const row of ROWS) {
         const stop = { abortOnFail: true, delayAbortEval: '10s' };
         marks[`page_ready{${row}}`] = [{ threshold: quick, ...stop }];
@@ -216,10 +221,11 @@ export function setup() {
   if (!recent.some(({ url }) => url.includes(probe))) {
     exec.test.abort('The backend does not use the fake Open-Meteo.');
   }
-  if (TEST === 'outage') {
+  if (TEST === 'outage' || TEST === 'capacity') {
     // Only a city that was loaded before the outage has an older copy to show.
-    for (let n = 0; n < VISITS.outage.popular; n++) {
-      http.get(weatherUrl(city(FIRST_POPULAR + n)), asVisitor('192.0.2.2', 'warm up'));
+    for (let n = 0; n < VISITS[TEST].popular; n++) {
+      // Not from one address, which may only cause 30 new forecasts a minute.
+      http.get(weatherUrl(city(FIRST_POPULAR + n)), asVisitor(newAddress(), 'warm up'));
     }
   }
 }
