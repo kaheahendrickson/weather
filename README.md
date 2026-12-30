@@ -169,6 +169,7 @@ backend/src/cities/         search suggestions
 backend/src/access/         trusted proxy and limits per visitor
 backend/src/locations/      featured cities: routes, rules and SQLite storage
 backend/src/open-meteo/     geocoding and forecast client, its cache and call limits
+backend/test/               tests, and a check that the API and frontend types match
 fake-open-meteo/            stand-in for Open-Meteo, for stress and error tests
 observability/              local dashboard for stress tests
 frontend/src/useCities.ts   both lists of cities, their weather, and the actions on them

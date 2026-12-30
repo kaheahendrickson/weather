@@ -13,7 +13,7 @@
     "skipLibCheck": true,
     "sourceMap": true,
     "outDir": "./dist",
-    "rootDir": ".",
+    "rootDir": "..",
     "types": ["vitest/globals", "node"]
   }
 }
