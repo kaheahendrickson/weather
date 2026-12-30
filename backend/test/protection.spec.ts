@@ -159,6 +159,32 @@ describe('limits per visitor', () => {
     await visit('203.0.113.1', 41).expect(200);
   });
 
+  test('allow 200 searches a day, and say how long to wait', async () => {
+    const search = () => api().get('/api/cities').query({ q: 'Town 1' });
+    for (let i = 0; i < 200; i++) {
+      at(Math.floor(i / 10));
+      await search().expect(200);
+    }
+    const hour = await search().expect(429);
+    expect(hour.body.message).toBe('Too many requests. Try again in 1 hour.');
+    at(120);
+    const day = await search().expect(429);
+    expect(day.body.message).toBe('Too many requests. Try again in 22 hours.');
+    // Searches free up again a day after they were made, without a further wait.
+    at(24 * 60 + 1);
+    await search().expect(200);
+  });
+
+  test('allow 300 new forecasts a day', async () => {
+    for (let i = 0; i < 300; i++) {
+      at(Math.floor(i / 10) * 5);
+      await weatherAt(i / 10).expect(200);
+    }
+    at(300);
+    const { body } = await weatherAt(50).expect(429);
+    expect(body.message).toBe('Too many requests. Try again in 19 hours.');
+  });
+
   test('ignore an address the visitor made up', async () => {
     const search = (ip: string) =>
       api().get('/api/cities').query({ q: 'Town 1' }).set({ 'x-forwarded-for': ip });
