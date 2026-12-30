@@ -1,7 +1,8 @@
 # Weather
 
-See the current weather and a 5-day forecast for a list of featured cities, and add your own.
-Your own cities stay in your browser.
+Add cities by name and see the current weather and a 5-day forecast for each.
+Your cities are saved in your browser. The backend can also show everyone a list of featured
+cities, which starts empty.
 NestJS backend, React + Vite frontend, data from [Open-Meteo](https://open-meteo.com/).
 No API key needed.
 
@@ -25,7 +26,7 @@ npm install
 npm run dev
 ```
 
-**To change the featured cities**, use the command line in the `backend` folder, after the backend
+**To add or change featured cities**, use the command line in the `backend` folder, after the backend
 has been started or built once. The page shows the change when it is reloaded.
 
 ```sh
