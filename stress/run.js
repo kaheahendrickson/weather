@@ -14,6 +14,7 @@ import { createPageServer } from './page-server.js';
 
 const TESTS = {
   rising: { about: 'More and more visitors, without limits, until answers get slow', limits: false },
+  capacity: { about: 'The same with the live limits, for cities that are already saved', limits: true },
   busy: { about: 'More and more visitors, with the live limits', limits: true, page: true },
   greedy: { about: 'One visitor asks for far too much', limits: true },
   outage: { about: 'Open-Meteo gets slow, then goes down', limits: true, page: true, cacheSeconds: 20 },
@@ -34,11 +35,11 @@ const { positionals, values } = parseArgs({
 const [name] = positionals;
 const test = Object.hasOwn(TESTS, name ?? '') ? TESTS[name] : undefined;
 if (!test || positionals.length > 1) {
-  const list = Object.entries(TESTS).map(([key, { about }]) => `  ${key.padEnd(8)} ${about}`);
+  const list = Object.entries(TESTS).map(([key, { about }]) => `  ${key.padEnd(9)} ${about}`);
   console.error(`Usage: npm run stress -- <test>\n\n${list.join('\n')}
 
   --minutes 60        how long soak runs
-  --rates 50,100,200  visits a second in each step of rising and busy`);
+  --rates 50,100,200  visits a second in each step of rising, capacity and busy`);
   process.exit(1);
 }
 
@@ -215,8 +216,8 @@ async function main() {
   const steady = reportMemory(memory);
   console.log(`Details: ${results}`);
   if (code !== 0 && code !== MARKS_MISSED) throw new Error(`k6 stopped with code ${code}.`);
-  // `rising` ends when a mark is missed. That is its result, not a failure.
-  return steady && (code === 0 || name === 'rising');
+  // These end when a mark is missed. That is their result, not a failure.
+  return steady && (code === 0 || name === 'rising' || name === 'capacity');
 }
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
