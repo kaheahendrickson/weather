@@ -148,6 +148,7 @@ test('refuses requests that skip the proxy', async () => {
   await start();
   await api().get('/api/locations').expect(403);
   await api().get('/api/locations').set('x-origin-secret', 'guess').expect(403);
+  await api().get('/health').expect(200, { status: 'ok' });
   await api().get('/api/locations').set('x-origin-secret', 'from-the-proxy').expect(200);
 });
 

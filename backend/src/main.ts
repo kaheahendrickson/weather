@@ -12,5 +12,6 @@ if (!process.env.ORIGIN_SECRET && process.env.NODE_ENV !== 'production') {
   SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, config));
 }
 
-// Only listens on this machine. See "Before it goes public" in the README.
-await app.listen(process.env.PORT ?? 8000, '127.0.0.1');
+// Without the secret, anyone could call the backend directly, so it only listens on this machine.
+const host = process.env.ORIGIN_SECRET ? '0.0.0.0' : '127.0.0.1';
+await app.listen(process.env.PORT ?? 8000, host);

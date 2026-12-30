@@ -113,21 +113,45 @@ and can block an address that misuses it. These keep one visitor, or many, from 
   long as it asks. After 5 outages in a row they stop for 30 seconds.
 - The numbers are starting points. They are in `call-budget.ts`, `gate.ts` and `visitor-limits.ts`.
 
-## Before it goes public
+## Deploy
 
-The backend only listens on this machine for now. These settings are for running it behind a proxy
-such as Vercel:
+The frontend runs on Vercel and the backend on [Railway](https://railway.com). Vercel serves the page
+and forwards `/api` to Railway (`frontend/vercel.json`), so the browser only talks to one address.
 
-| Setting | What it does |
+**Backend, on Railway.** One service from this repository:
+
+| Service setting | Value |
 | --- | --- |
-| `ORIGIN_SECRET` | Refuses requests whose `x-origin-secret` header doesn't match, so nobody can skip the proxy. Also hides `/docs` |
-| `VISITOR_IP_HEADER` | The header with the visitor's address. Without it, all visitors behind the proxy share one limit |
+| Root directory | `/backend` |
+| Build command | `npm run build` |
+| Start command | `node dist/main` |
+| Health check path | `/health` |
+| Volume | Mounted at `/data`. Without it, the featured cities are lost on every deploy |
 
-With Vercel in front of Railway, `VISITOR_IP_HEADER` should be `x-vercel-forwarded-for`, because Railway
-replaces the usual headers. Check on the first deployment that it arrives. Vercel can
-[add the secret](https://vercel.com/docs/routing/rewrites#restricting-your-origin-to-vercel-traffic)
-to every request it forwards. Its firewall's free plan also allows one rate-limit rule, set in its
-dashboard: 100 requests a minute per address on `/api` is a good start.
+| Variable | Value |
+| --- | --- |
+| `WEATHER_DB` | `/data/weather.db` |
+| `ORIGIN_SECRET` | A long random value, such as from `openssl rand -hex 32`. Requests whose `x-origin-secret` header doesn't match are refused, so nobody can skip Vercel. Without it, the backend only listens on its own machine and the health check fails |
+| `VISITOR_IP_HEADER` | `x-vercel-forwarded-for`. The header with the visitor's address. Without it, all visitors share one limit. Railway replaces the usual headers |
+
+Keep it at one replica, because the cache and the limits per visitor are in memory. To change the
+featured cities, run `npm run featured` in a Railway shell (`railway ssh`).
+
+**Frontend, on Vercel.** One project from this repository, with `frontend` as its root directory:
+
+| Variable | Value |
+| --- | --- |
+| `BACKEND_URL` | The backend's Railway address, with `https://` and no slash at the end |
+| `ORIGIN_SECRET` | The same value as on Railway |
+
+Vercel's firewall also allows one rate-limit rule on the free plan, set in its dashboard:
+100 requests a minute per address on `/api` is a good start.
+
+**After the first deployment**, check that the backend's own address answers 403 on `/api/locations`,
+and that the visitor's address arrives, so that each visitor gets their own limit.
+
+On Railway's free plan the backend sleeps when idle, and the first request after that can fail. The
+page tries once more after 3 seconds. The cache and the limits per visitor start again after a sleep.
 
 ## Layout
 
