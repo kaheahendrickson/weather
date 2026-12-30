@@ -1,7 +1,8 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { describe } from './conditions.js';
 import { Place } from './place.js';
-import { Weather } from './weather.js';
+import { SharedCache } from './shared-cache.js';
+import { Forecast, Weather } from './weather.js';
 
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -28,6 +29,9 @@ const TOWN_CODES = new Set([
 ]);
 const FORECAST_DAYS = 5;
 const TIMEOUT_MS = 10_000;
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
 interface GeocodingMatch {
   id: number;
@@ -68,8 +72,36 @@ interface ForecastResponse {
 export class OpenMeteoService {
   private readonly logger = new Logger(OpenMeteoService.name);
 
+  // Current conditions come from 15-minutely data, so asking more often gains little.
+  private readonly forecasts = new SharedCache<Forecast>({
+    freshMs: 15 * MINUTE,
+    fallbackMs: 3 * HOUR,
+    maxEntries: 1000,
+  });
+  private readonly searches = new SharedCache<Place[]>({
+    freshMs: 24 * HOUR,
+    fallbackMs: 24 * HOUR,
+    maxEntries: 1000,
+  });
+
   /** Cities, towns and villages, with those of known population first. */
-  search(name: string): Promise<Place[]> {
+  async search(name: string): Promise<Place[]> {
+    const { value } = await this.searches.get(name.toLowerCase(), () =>
+      this.fetchPlaces(name),
+    );
+    return value;
+  }
+
+  /** Everyone who saved the same city has the same coordinates, so they share one copy. */
+  async forecast(latitude: number, longitude: number): Promise<Weather> {
+    const { value, fetchedAt, stale } = await this.forecasts.get(
+      `${latitude},${longitude}`,
+      () => this.fetchForecast(latitude, longitude),
+    );
+    return { ...value, fetchedAt: new Date(fetchedAt).toISOString(), stale };
+  }
+
+  private fetchPlaces(name: string): Promise<Place[]> {
     return this.get(
       GEOCODING_URL,
       { name, count: SEARCH_COUNT },
@@ -89,7 +121,7 @@ export class OpenMeteoService {
     );
   }
 
-  forecast(latitude: number, longitude: number): Promise<Weather> {
+  private fetchForecast(latitude: number, longitude: number): Promise<Forecast> {
     return this.get(
       FORECAST_URL,
       {

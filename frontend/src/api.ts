@@ -10,6 +10,9 @@ export interface SavedLocation extends Place {
 }
 
 export interface Weather {
+  fetchedAt: string
+  /** Due for a refresh, but Open-Meteo didn't answer the backend. */
+  stale: boolean
   current: {
     time: string
     temperature: number | null

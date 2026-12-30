@@ -20,7 +20,14 @@ export class DailyForecast {
 }
 
 /** Metric units. The first day of `daily` is today. */
-export class Weather {
+export class Forecast {
   current: CurrentWeather;
   daily: DailyForecast[];
+}
+
+export class Weather extends Forecast {
+  /** When this copy was fetched from Open-Meteo. */
+  fetchedAt: string;
+  /** True when it is due for a refresh but Open-Meteo didn't answer. */
+  stale: boolean;
 }
