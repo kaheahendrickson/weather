@@ -7,7 +7,8 @@ place and day always give the same values. It has no dependencies to install.
 ## Run the app against it
 
 Use three terminals. These ports and `backend/fake.db` are separate from the normal app's, so both
-can run at once.
+backends can run at once. Stop the normal frontend first, because Vite runs one dev server per
+project.
 
 ```sh
 cd fake-open-meteo && npm start       # http://127.0.0.1:8100

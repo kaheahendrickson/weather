@@ -25,8 +25,12 @@ const usePhone = () =>
 
 /** The user's last choice, or the usual unit for their language settings. */
 function initialUnit(): Unit {
-  const saved = localStorage.getItem(UNIT_KEY)
-  if (saved === 'C' || saved === 'F') return saved
+  try {
+    const saved = localStorage.getItem(UNIT_KEY)
+    if (saved === 'C' || saved === 'F') return saved
+  } catch {
+    // The browser blocks storage.
+  }
   return navigator.language.endsWith('-US') ? 'F' : 'C'
 }
 
@@ -78,7 +82,11 @@ export default function App() {
 
   function changeUnit(next: Unit) {
     setUnit(next)
-    localStorage.setItem(UNIT_KEY, next)
+    try {
+      localStorage.setItem(UNIT_KEY, next)
+    } catch {
+      // The browser blocks storage. The choice lasts until the page is reloaded.
+    }
   }
 
   const { own, featured, loading } = app
@@ -341,5 +349,6 @@ const Credit = () => (
     <a className="link" href="https://open-meteo.com/">
       Open-Meteo.com
     </a>
+    . New data every 15 minutes.
   </p>
 )
