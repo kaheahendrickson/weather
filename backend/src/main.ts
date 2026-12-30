@@ -3,6 +3,9 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
 
+// Before the app is created, so that everything in it is measured.
+if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) await import('./telemetry.js');
+
 const app = configureApp(await NestFactory.create(AppModule));
 app.enableShutdownHooks();
 

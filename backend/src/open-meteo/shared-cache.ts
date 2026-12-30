@@ -1,10 +1,5 @@
 import { metrics } from '@opentelemetry/api';
 
-// Does nothing unless the app was started with telemetry.ts.
-const lookups = metrics.getMeter('weather').createCounter('weather.cache.lookups', {
-  description: 'Cache lookups, by cache and by how each was answered',
-});
-
 interface Options {
   /** Tells the caches apart on the dashboard. */
   name: string;
@@ -36,6 +31,11 @@ export class SharedCache<T> {
   // A Map keeps insertion order, so the first key is the least recently used.
   private readonly entries = new Map<string, Entry<T>>();
   private readonly loading = new Map<string, Promise<Cached<T>>>();
+
+  // Does nothing unless telemetry.ts was loaded.
+  private readonly lookups = metrics.getMeter('weather').createCounter('weather.cache.lookups', {
+    description: 'Cache lookups, by cache and by how each was answered',
+  });
 
   constructor(private readonly options: Options) {}
 
@@ -81,7 +81,7 @@ export class SharedCache<T> {
   }
 
   private count(result: string) {
-    lookups.add(1, { cache: this.options.name, result });
+    this.lookups.add(1, { cache: this.options.name, result });
   }
 
   /** Saves the entry as the most recently used one, and drops the oldest if there are too many. */

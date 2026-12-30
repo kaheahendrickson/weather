@@ -1,6 +1,6 @@
-// Loaded with `node --import` before the app, and only by `npm run start:observed`.
-// Sends measurements to the local dashboard in ../observability.
-import { metrics } from '@opentelemetry/api';
+// Sends measurements to a dashboard: the local one with `npm run start:observed`, or the one named
+// by OTEL_EXPORTER_OTLP_ENDPOINT. Not loaded otherwise. See ../observability.
+import { diag, DiagConsoleLogger, DiagLogLevel, metrics } from '@opentelemetry/api';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
@@ -20,15 +20,26 @@ type Request = IncomingMessage & { route?: { path: string } };
 // Recording the steps inside requests more than halves the speed, so it is off unless asked for.
 const recordSteps = Number(process.env.TRACE_SHARE) > 0;
 
+// Without this, a wrong token or address would fail silently.
+diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.WARN);
+
+process.env.OTEL_SERVICE_NAME ??= 'weather-api';
+// A fixed name, so that the charts carry on after a restart. There is only one replica.
+process.env.OTEL_RESOURCE_ATTRIBUTES ??= 'service.instance.id=backend';
+process.env.OTEL_NODE_RESOURCE_DETECTORS ??= 'env';
+process.env.OTEL_LOGS_EXPORTER ??= 'none';
+process.env.OTEL_TRACES_SAMPLER ??= 'parentbased_traceidratio';
+process.env.OTEL_TRACES_SAMPLER_ARG ??= process.env.TRACE_SHARE;
+
 // NestJS 12 is made of ES modules, which can only be instrumented through this hook.
 if (recordSteps) register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
 
 const sdk = new NodeSDK({
-  traceExporter: new OTLPTraceExporter(),
+  ...(recordSteps ? { traceExporter: new OTLPTraceExporter() } : { spanProcessors: [] }),
   metricReaders: [
     new PeriodicExportingMetricReader({
       exporter: new OTLPMetricExporter(),
-      exportIntervalMillis: 5000,
+      exportIntervalMillis: Number(process.env.OTEL_METRIC_EXPORT_INTERVAL ?? 60_000),
       exportTimeoutMillis: 4000,
     }),
   ],
