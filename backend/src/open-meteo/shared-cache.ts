@@ -39,6 +39,17 @@ export class SharedCache<T> {
 
   constructor(private readonly options: Options) {}
 
+  /** Whether asking for this now would start a new load. */
+  needsLoad(key: string): boolean {
+    const now = Date.now();
+    const entry = this.entries.get(key);
+    const usable =
+      entry &&
+      (now - entry.fetchedAt < this.options.freshMs ||
+        (now - entry.fetchedAt < this.options.fallbackMs && now < entry.retryAt));
+    return !usable && !this.loading.has(key);
+  }
+
   async get(key: string, load: () => Promise<T>): Promise<Cached<T>> {
     const now = Date.now();
     const entry = this.entries.get(key);

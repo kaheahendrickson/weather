@@ -51,6 +51,8 @@ const TIMEOUT_MS = 5_000;
 // About a kilometre, finer than most forecast models. Nearby coordinates share one copy.
 export const round = (degrees: number) => Math.round(degrees * 100) / 100;
 
+const cacheKey = ({ latitude, longitude }: Coordinates) => `${round(latitude)},${round(longitude)}`;
+
 /** Lowercase, without accents or punctuation, so "St. Louis" and "são paulo" compare well. */
 const plain = (text: string) =>
   text
@@ -136,12 +138,17 @@ export class OpenMeteoService {
     return value;
   }
 
+  /** Whether this place's forecast has to come from Open-Meteo, rather than from a saved copy. */
+  needsCall(place: Coordinates): boolean {
+    return this.forecasts.needsLoad(cacheKey(place));
+  }
+
   /** Everyone who saved the same city has the same coordinates, so they share one copy. */
   async forecast(place: Coordinates, purpose: Purpose): Promise<Weather> {
     const latitude = round(place.latitude);
     const longitude = round(place.longitude);
     const { value, fetchedAt, stale } = await this.forecasts.get(
-      `${latitude},${longitude}`,
+      cacheKey(place),
       () => this.fetchForecast(latitude, longitude, purpose),
     );
     return { ...value, fetchedAt: new Date(fetchedAt).toISOString(), stale };
