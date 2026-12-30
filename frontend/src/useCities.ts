@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  addLocation,
+  addFeatured,
   ApiError,
+  checkPassword,
+  getFeaturedWeather,
   getWeather,
-  listLocations,
-  removeLocation,
-  restoreLocation,
-  type SavedLocation,
+  listFeatured,
+  removeFeatured,
+  restoreFeatured,
+  searchCities,
+  type FeaturedCity,
+  type Place,
   type Weather,
 } from './api'
-import { errorMessage } from './format'
+import { errorMessage, regionLabel } from './format'
+import { MAX_OWN_CITIES, readOwnCities, watchOwnCities, writeOwnCities } from './ownCities'
 
 export interface WeatherState {
   loading: boolean
@@ -19,7 +24,7 @@ export interface WeatherState {
 }
 
 export interface City {
-  location: SavedLocation
+  place: Place | FeaturedCity
   weather: WeatherState
 }
 
@@ -29,11 +34,20 @@ export interface Toast {
 }
 
 const TOAST_MS = 10_000
+// Kept until the tab closes.
+const PASSWORD_KEY = 'weather-owner'
 
-/** Saved cities, their weather, and everything the user can do to them. */
+const isFeatured = (place: Place | FeaturedCity): place is FeaturedCity => 'id' in place
+
+/**
+ * The featured cities, which everyone sees and only the owner changes, and the visitor's own,
+ * which stay in this browser. A signed-in owner works on the featured cities instead.
+ */
 export function useCities() {
-  const [locations, setLocations] = useState<SavedLocation[] | null>(null)
-  const [listFailed, setListFailed] = useState(false)
+  const [featured, setFeatured] = useState<FeaturedCity[] | null>(null)
+  const [featuredFailed, setFeaturedFailed] = useState(false)
+  const [own, setOwn] = useState<Place[]>(readOwnCities)
+  const [password, setPassword] = useState(() => sessionStorage.getItem(PASSWORD_KEY))
   const [weather, setWeather] = useState<Record<number, WeatherState>>({})
   const [toast, setToast] = useState<Toast | null>(null)
 
@@ -44,88 +58,187 @@ export function useCities() {
   }, [toast])
 
   // Each city loads on its own, so one failure doesn't take down the others.
-  const loadWeather = useCallback(async (id: number) => {
+  const loadWeather = useCallback(async (place: Place | FeaturedCity) => {
     const update = (state: WeatherState) =>
-      setWeather((all) => ({ ...all, [id]: { ...all[id], ...state } }))
+      setWeather((all) => ({ ...all, [place.placeId]: { ...all[place.placeId], ...state } }))
     update({ loading: true })
     try {
-      const data = await getWeather(id)
+      const data = await (isFeatured(place) ? getFeaturedWeather(place.id) : getWeather(place))
       update({ loading: false, data, failed: data.stale })
     } catch {
       update({ loading: false, failed: true })
     }
   }, [])
 
-  const loadList = useCallback(async () => {
-    setListFailed(false)
+  const loadFeatured = useCallback(async () => {
+    setFeaturedFailed(false)
     try {
-      const saved = await listLocations()
-      setLocations(saved)
-      saved.forEach(({ id }) => void loadWeather(id))
+      setFeatured(await listFeatured())
     } catch {
-      setListFailed(true)
+      setFeaturedFailed(true)
     }
-  }, [loadWeather])
+  }, [])
 
   useEffect(() => {
-    void loadList()
-  }, [loadList])
+    void loadFeatured()
+  }, [loadFeatured])
 
-  /** Rejects with a message for the user when the city can't be added. */
-  async function add(query: string, placeId?: number) {
-    const added = await addLocation(query, placeId)
-    setLocations((all) => [...(all ?? []), added])
-    void loadWeather(added.id)
+  useEffect(() => watchOwnCities(() => setOwn(readOwnCities())), [])
+
+  // A city the owner featured later is shown once, as a featured one.
+  const featuredIds = new Set(featured?.map((place) => place.placeId))
+  const visibleOwn = password ? [] : own.filter((place) => !featuredIds.has(place.placeId))
+  // Wait for the featured cities, so a city in both lists isn't loaded twice.
+  const ready = featured !== null || featuredFailed
+  const shown = ready ? [...visibleOwn, ...(featured ?? [])] : []
+
+  // Loads each city once when it first appears, also when it was added in another tab.
+  const missing = shown.filter((place) => !weather[place.placeId])
+  useEffect(() => {
+    missing.forEach((place) => void loadWeather(place))
+  }, [missing.map((place) => place.placeId).join()])
+
+  /** Reads the list again first, because another tab may have changed it. */
+  function changeOwn(change: (places: Place[]) => Place[]) {
+    const next = change(readOwnCities())
+    writeOwnCities(next)
+    setOwn(next)
   }
 
-  async function remove({ id, name }: SavedLocation) {
+  /** A changed password signs the owner out. */
+  async function asOwner<T>(action: (password: string) => Promise<T>): Promise<T> {
     try {
-      await removeLocation(id)
+      return await action(password!)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        signOut()
+        throw new Error('You’ve been signed out. Sign in again.')
+      }
+      throw error
+    }
+  }
+
+  /** Rejects with a message for the user when the city can't be added. */
+  async function add(query: string, picked?: Place) {
+    if (password) {
+      const added = await asOwner((secret) => addFeatured(secret, query, picked?.placeId))
+      setFeatured((all) => [...(all ?? []), added])
+      return
+    }
+    const place = picked ?? (await searchCities(query))[0]
+    if (!place) throw new Error(`No city matches “${query}”. Check the spelling.`)
+    changeOwn((places) => {
+      if (featuredIds.has(place.placeId) || places.some((own) => own.placeId === place.placeId)) {
+        const label = [place.name, regionLabel(place)].filter(Boolean).join(', ')
+        throw new Error(`${label} is already on your list.`)
+      }
+      if (places.length >= MAX_OWN_CITIES) {
+        throw new Error(`Your list is full at ${MAX_OWN_CITIES} cities. Remove one first.`)
+      }
+      return [...places, place]
+    })
+  }
+
+  function removeOwn(place: Place) {
+    let index = 0
+    try {
+      changeOwn((places) => {
+        index = Math.max(0, places.findIndex((own) => own.placeId === place.placeId))
+        return places.filter((own) => own.placeId !== place.placeId)
+      })
+    } catch (error) {
+      setToast({ message: errorMessage(error) })
+      return
+    }
+    const undo = () => {
+      setToast(null)
+      try {
+        changeOwn((places) => {
+          const back = places.some((own) => own.placeId === place.placeId)
+          if (back || places.length >= MAX_OWN_CITIES) return places
+          return [...places.slice(0, index), place, ...places.slice(index)]
+        })
+      } catch (error) {
+        setToast({ message: errorMessage(error) })
+      }
+    }
+    setToast({ message: `${place.name} removed`, undo })
+  }
+
+  async function removeFromFeatured({ id, name }: FeaturedCity) {
+    try {
+      await asOwner((secret) => removeFeatured(secret, id))
     } catch (error) {
       // A 404 means it's already gone, for example removed in another tab.
       if (!(error instanceof ApiError && error.status === 404)) {
-        setToast({ message: `${name} wasn’t removed. Try again in a minute.` })
+        setToast({
+          message:
+            error instanceof ApiError
+              ? `${name} wasn’t removed. Try again in a minute.`
+              : errorMessage(error),
+        })
         return
       }
     }
-    setLocations((all) => all?.filter((location) => location.id !== id) ?? null)
+    setFeatured((all) => all?.filter((city) => city.id !== id) ?? null)
     setToast({ message: `${name} removed`, undo: () => void restore(id) })
   }
 
   async function restore(id: number) {
     setToast(null)
     try {
-      const restored = await restoreLocation(id)
+      const restored = await asOwner((secret) => restoreFeatured(secret, id))
       // Ids follow the order cities were added in, which is the order of the list.
-      setLocations((all) => [...(all ?? []), restored].sort((a, b) => a.id - b.id))
+      setFeatured((all) => [...(all ?? []), restored].sort((a, b) => a.id - b.id))
     } catch (error) {
       setToast({ message: errorMessage(error) })
     }
   }
 
-  const cities: City[] | null =
-    locations?.map((location) => ({
-      location,
-      weather: weather[location.id] ?? { loading: true },
-    })) ?? null
+  /** Rejects with a message for the user when the password is wrong. */
+  async function signIn(given: string) {
+    await checkPassword(given)
+    sessionStorage.setItem(PASSWORD_KEY, given)
+    setPassword(given)
+  }
+
+  function signOut() {
+    sessionStorage.removeItem(PASSWORD_KEY)
+    setPassword(null)
+  }
+
+  const withWeather = (place: Place | FeaturedCity): City => ({
+    place,
+    weather: weather[place.placeId] ?? { loading: true },
+  })
+  const cities = shown.map(withWeather)
 
   // Cities can be fetched at different times. The oldest is true for all of them. Those
   // that couldn't be refreshed show their own time.
-  const fetchTimes = (cities ?? []).flatMap(({ weather: { data, failed } }) =>
+  const fetchTimes = cities.flatMap(({ weather: { data, failed } }) =>
     data && !failed ? [Date.parse(data.fetchedAt)] : [],
   )
 
   return {
-    cities,
-    listFailed,
+    ready,
+    own: ready ? visibleOwn.map(withWeather) : [],
+    featured: (featured ?? []).map(withWeather),
+    featuredFailed,
     updatedAt: fetchTimes.length > 0 ? new Date(Math.min(...fetchTimes)) : null,
-    loading: cities?.some((city) => city.weather.loading) ?? !listFailed,
+    loading: !ready || cities.some((city) => city.weather.loading),
     toast,
     dismissToast: () => setToast(null),
-    loadList,
+    loadFeatured,
     loadWeather,
-    refresh: () => locations?.forEach(({ id }) => void loadWeather(id)),
+    refresh: () => shown.forEach((place) => void loadWeather(place)),
     add,
-    remove,
+    /** Undefined when this visitor can't remove the city. */
+    remover: (place: Place | FeaturedCity) => {
+      if (!isFeatured(place)) return () => removeOwn(place)
+      return password ? () => void removeFromFeatured(place) : undefined
+    },
+    isOwner: password !== null,
+    signIn,
+    signOut,
   }
 }

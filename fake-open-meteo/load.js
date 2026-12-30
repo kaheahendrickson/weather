@@ -3,6 +3,9 @@
 import { parseArgs } from 'node:util';
 import { TEST_CITIES } from './places.js';
 
+// The one `npm run start:fake` sets.
+const OWNER_PASSWORD = process.env.OWNER_PASSWORD ?? 'fake-owner-password';
+
 const { values } = parseArgs({
   options: {
     backend: { type: 'string', default: 'http://127.0.0.1:8001' },
@@ -52,7 +55,10 @@ async function saveCities() {
   for (let number = 1; number <= cities; number++) {
     const response = await fetch(`${values.backend}/api/locations`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${encodeURIComponent(OWNER_PASSWORD)}`,
+      },
       body: JSON.stringify({ query: `Testville ${number}` }),
     });
     await response.arrayBuffer();

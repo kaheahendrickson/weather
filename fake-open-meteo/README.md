@@ -51,7 +51,7 @@ A change names `search`, `forecast` or `all`, and leaves every setting it doesn'
 | Failure | What the app gets |
 | --- | --- |
 | `error` | An error status with a JSON body |
-| `hang` | No answer. The backend gives up after 10 seconds |
+| `hang` | No answer. The backend gives up after 5 seconds |
 | `disconnect` | A dropped connection |
 | `cut-off` | Half an answer, then a dropped connection |
 | `bad-json` | Status 200 with an HTML page |
@@ -97,6 +97,17 @@ WEATHER_CACHE_SECONDS=10 npm run start:fake
 ```
 
 The backend refuses to start with this setting unless `OPEN_METEO_URL` points at a fake.
+
+## The backend's limits
+
+`start:fake` also turns off the backend's protections: the limits per visitor, the cap on calls to
+Open-Meteo, the pauses after failures and the 20-city maximum. To test them, turn them on:
+
+```sh
+LIMITS=on npm run start:fake
+```
+
+Saving more than 20 test cities needs them off. The owner password is `fake-owner-password`.
 
 ## Tests
 

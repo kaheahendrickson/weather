@@ -10,19 +10,20 @@ import { WeatherTile } from './WeatherIcon'
 export interface CityProps extends City {
   unit: Unit
   onRetry: () => void
-  onRemove: () => void
+  /** Left out when this visitor can't remove the city. */
+  onRemove?: () => void
 }
 
 /** Desktop: one card per city. */
-export function CityCard({ location, weather, unit, onRetry, onRemove }: CityProps) {
+export function CityCard({ place, weather, unit, onRetry, onRemove }: CityProps) {
   const { data, failed, loading } = weather
   const problem = failed && !data
   return (
     <article className={`card w-card ${problem ? 'has-problem' : ''}`} aria-busy={loading}>
       <div className="w-card-head">
         <div className="cell-stack">
-          <h2 className="title-group">{location.name}</h2>
-          <span className="tertiary">{regionLabel(location)}</span>
+          <h3 className="title-group">{place.name}</h3>
+          <span className="tertiary">{regionLabel(place)}</span>
           {data && !failed && (
             <span className="tertiary detail num">{cityTime(data.current.time)}</span>
           )}
@@ -36,27 +37,29 @@ export function CityCard({ location, weather, unit, onRetry, onRemove }: CityPro
             </span>
           )}
         </div>
-        <button
-          type="button"
-          className="btn btn-tertiary btn-sm btn-icon"
-          aria-label={`Remove ${location.name}`}
-          onClick={onRemove}
-        >
-          <XMarkIcon className="icon" />
-        </button>
+        {onRemove && (
+          <button
+            type="button"
+            className="btn btn-tertiary btn-sm btn-icon"
+            aria-label={`Remove ${place.name}`}
+            onClick={onRemove}
+          >
+            <XMarkIcon className="icon" />
+          </button>
+        )}
       </div>
 
       {data && <Forecast weather={data} unit={unit} />}
-      {!data && !failed && <Placeholder name={location.name} />}
+      {!data && !failed && <Placeholder name={place.name} />}
       {problem && (
         <div className="w-problem" role="status">
           <span className="icon-shape w-warn">
             <ExclamationTriangleIcon className="icon icon-lg" />
           </span>
           <div className="cell-stack">
-            <p className="strong">No weather for {location.name} yet</p>
+            <p className="strong">No weather for {place.name} yet</p>
             <p className="secondary">
-              The weather service didn’t answer. Your city is still saved.
+              The weather service didn’t answer. The city is still saved.
             </p>
           </div>
           <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={loading}>

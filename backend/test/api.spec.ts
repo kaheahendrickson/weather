@@ -83,12 +83,15 @@ async function start() {
 }
 
 const api = () => request(app.getHttpServer());
-const add = (body: object) => api().post('/api/locations').send(body);
+const PASSWORD = 'correct horse 🐎';
+const OWNER = { Authorization: `Bearer ${encodeURIComponent(PASSWORD)}` };
+const add = (body: object) => api().post('/api/locations').set(OWNER).send(body);
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
   folder = mkdtempSync(join(tmpdir(), 'weather-'));
   vi.stubEnv('WEATHER_DB', join(folder, 'test.db'));
+  vi.stubEnv('OWNER_PASSWORD', PASSWORD);
   vi.stubGlobal('fetch', upstream.mockClear());
   forecast = () => Response.json(FORECAST);
   await start();
@@ -107,9 +110,9 @@ test('adds, lists and removes a city', async () => {
   await api().get('/api/locations').expect(200, [created.body]);
 
   const url = `/api/locations/${created.body.id}`;
-  await api().delete(url).expect(204);
+  await api().delete(url).set(OWNER).expect(204);
   await api().get('/api/locations').expect(200, []);
-  await api().delete(url).expect(404);
+  await api().delete(url).set(OWNER).expect(404);
 });
 
 test('suggests only towns, with known populations first', async () => {
@@ -122,22 +125,22 @@ test('restores the latest removal to its old position', async () => {
   const missouri = (await add({ query: 'Springfield' })).body;
   const illinois = (await add({ query: 'Springfield', placeId: 2 })).body;
 
-  await api().delete(`/api/locations/${chicago.id}`).expect(204);
+  await api().delete(`/api/locations/${chicago.id}`).set(OWNER).expect(204);
   await api().get(`/api/locations/${chicago.id}/weather`).expect(404);
-  await api().post(`/api/locations/${chicago.id}/restore`).expect(200, chicago);
+  await api().post(`/api/locations/${chicago.id}/restore`).set(OWNER).expect(200, chicago);
   await api().get('/api/locations').expect(200, [chicago, missouri, illinois]);
 
   // Only the latest removal can be undone, and only once.
-  await api().delete(`/api/locations/${chicago.id}`);
-  await api().delete(`/api/locations/${missouri.id}`);
-  await api().post(`/api/locations/${chicago.id}/restore`).expect(404);
-  await api().post(`/api/locations/${missouri.id}/restore`).expect(200);
-  await api().post(`/api/locations/${missouri.id}/restore`).expect(404);
+  await api().delete(`/api/locations/${chicago.id}`).set(OWNER);
+  await api().delete(`/api/locations/${missouri.id}`).set(OWNER);
+  await api().post(`/api/locations/${chicago.id}/restore`).set(OWNER).expect(404);
+  await api().post(`/api/locations/${missouri.id}/restore`).set(OWNER).expect(200);
+  await api().post(`/api/locations/${missouri.id}/restore`).set(OWNER).expect(404);
 });
 
 test('a removed city can be added again', async () => {
   const { id } = (await add({ query: 'Chicago' })).body;
-  await api().delete(`/api/locations/${id}`);
+  await api().delete(`/api/locations/${id}`).set(OWNER);
   await add({ query: 'Chicago' }).expect(201);
   const { body } = await api().get('/api/locations');
   expect(body).toHaveLength(1);

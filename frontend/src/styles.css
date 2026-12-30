@@ -92,4 +92,9 @@
 .w-ghosts { display: grid; gap: var(--space-2); }
 .w-ghosts.end { justify-items: end; }
 .w-now > .w-ghosts { flex: 1; }
+.w-credit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .w-phone .w-credit { padding: var(--space-4); }
+.w-list { display: grid; gap: var(--space-5); }
+.w-phone .w-list { display: block; }
+.w-list + .w-list { margin-top: var(--space-4); }
+.w-dialog { margin: auto; color: var(--text-primary); font-size: var(--text-sm); }

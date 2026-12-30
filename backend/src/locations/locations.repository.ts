@@ -1,16 +1,14 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { DatabaseSync } from 'node:sqlite';
+import { Injectable } from '@nestjs/common';
+import { Database } from '../database.js';
 import { Place } from '../open-meteo/place.js';
 import { Location } from './location.js';
 
 const COLUMNS = 'id, place_id AS placeId, name, region, country, latitude, longitude';
 
-/** Saved locations in SQLite. The path is relative to the backend folder. */
+/** The featured cities, in SQLite. */
 @Injectable()
-export class LocationsRepository implements OnModuleDestroy {
-  private readonly db = new DatabaseSync(process.env.WEATHER_DB ?? 'weather.db');
-
-  constructor() {
+export class LocationsRepository {
+  constructor(private readonly db: Database) {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS locations (
         id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -27,10 +25,6 @@ export class LocationsRepository implements OnModuleDestroy {
     if (!columns.some((column) => column.name === 'removed')) {
       this.db.exec('ALTER TABLE locations ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
     }
-  }
-
-  onModuleDestroy() {
-    this.db.close();
   }
 
   findAll(): Location[] {

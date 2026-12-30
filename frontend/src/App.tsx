@@ -5,8 +5,9 @@ import { AddCity } from './AddCity'
 import { CityCard } from './CityCard'
 import { CityRow } from './CityRow'
 import { clockTime, type Unit } from './format'
+import { OwnerSignIn } from './OwnerSignIn'
 import { PhoneAddCity } from './PhoneAddCity'
-import { useCities, type City, type Toast } from './useCities'
+import { useCities, type Toast } from './useCities'
 
 const UNIT_KEY = 'weather-unit'
 const PHONE = window.matchMedia('(max-width: 639.98px)')
@@ -56,9 +57,9 @@ export default function App() {
     localStorage.setItem(UNIT_KEY, next)
   }
 
-  const { cities, loading } = app
-  const hasCities = cities !== null && cities.length > 0
-  const savedPlaceIds = new Set(cities?.map((city) => city.location.placeId))
+  const { own, featured, loading } = app
+  const hasCities = own.length + featured.length > 0
+  const savedPlaceIds = new Set([...own, ...featured].map((city) => city.place.placeId))
   let status = ''
   if (loading) status = 'Getting weather'
   else if (hasCities && app.updatedAt) status = `Updated ${clockTime(app.updatedAt)}`
@@ -69,14 +70,6 @@ export default function App() {
     )
   }
 
-  const cityProps = ({ location, weather }: City) => ({
-    location,
-    weather,
-    unit,
-    onRetry: () => void app.loadWeather(location.id),
-    onRemove: () => void app.remove(location),
-  })
-
   const addForm = <AddCity savedPlaceIds={savedPlaceIds} onAdd={app.add} />
   const addButton = (
     <button type="button" className="btn btn-primary btn-lg btn-block" onClick={addScreen.show}>
@@ -84,57 +77,76 @@ export default function App() {
       Add city
     </button>
   )
+  const footer = (
+    <Footer>
+      <OwnerSignIn isOwner={app.isOwner} onSignIn={app.signIn} onSignOut={app.signOut} />
+    </Footer>
+  )
+
+  const listError = app.featuredFailed && (
+    <Message
+      icon={<ExclamationTriangleIcon className="icon icon-lg" />}
+      warning
+      text="The featured cities didn’t load. Try again in a moment."
+    >
+      <button type="button" className="btn btn-primary" onClick={() => void app.loadFeatured()}>
+        <ArrowPathIcon className="icon" />
+        Try again
+      </button>
+    </Message>
+  )
+
+  // The visitor's own cities come first. Empty lists are left out.
+  const lists = [
+    { title: 'Your cities', cities: own },
+    { title: 'Featured cities', cities: featured },
+  ].filter((list) => list.cities.length > 0)
 
   let content: ReactNode = null
-  if (app.listFailed) {
+  if (app.ready && !hasCities && !listError) {
     content = (
-      <Message
-        icon={<ExclamationTriangleIcon className="icon icon-lg" />}
-        warning
-        text="Your saved cities didn’t load. They’re still saved, so try again in a moment."
-      >
-        <button type="button" className="btn btn-primary" onClick={() => void app.loadList()}>
-          <ArrowPathIcon className="icon" />
-          Try again
-        </button>
-      </Message>
-    )
-  } else if (cities && !hasCities) {
-    content = (
-      <Message
-        icon={<MapPinIcon className="icon icon-lg" />}
-        text="Add a city to see its weather now and for the next few days."
-      >
-        {phone ? addButton : addForm}
-      </Message>
-    )
-  } else if (cities) {
-    content = phone ? (
       <>
-        <div className="w-sheet-head">
-          <h1 className="title">Saved cities</h1>
-          <span className="tertiary num">{status}</span>
-        </div>
-        {cities.map((city) => (
-          <CityRow key={city.location.id} {...cityProps(city)} />
-        ))}
-        <Credit />
+        <Message
+          icon={<MapPinIcon className="icon icon-lg" />}
+          text="Add a city to see its weather now and for the next few days."
+        >
+          {phone ? addButton : addForm}
+        </Message>
+        {footer}
       </>
-    ) : (
+    )
+  } else if (app.ready) {
+    content = (
       <>
-        <div className="w-head">
-          <div className="view-title">
-            <h1 className="title">Saved cities</h1>
-            <span className="tertiary num">{cities.length}</span>
-          </div>
-          {addForm}
-        </div>
-        <div className="w-grid">
-          {cities.map((city) => (
-            <CityCard key={city.location.id} {...cityProps(city)} />
-          ))}
-        </div>
-        <Credit />
+        {lists.map(({ title, cities }, index) => (
+          <section key={title} className="w-list" aria-label={title}>
+            <div className={phone ? 'w-sheet-head' : 'w-head'}>
+              <div className="view-title">
+                <h2 className="title">{title}</h2>
+                {!phone && <span className="tertiary num">{cities.length}</span>}
+              </div>
+              {index === 0 && (phone ? <span className="tertiary num">{status}</span> : addForm)}
+            </div>
+            <div className={phone ? undefined : 'w-grid'}>
+              {cities.map(({ place, weather }) => {
+                const View = phone ? CityRow : CityCard
+                return (
+                  <View
+                    key={place.placeId}
+                    place={place}
+                    weather={weather}
+                    unit={unit}
+                    onRetry={() => void app.loadWeather(place)}
+                    onRemove={app.remover(place)}
+                  />
+                )
+              })}
+            </div>
+          </section>
+        ))}
+        {listError}
+        {!hasCities && (phone ? addButton : <div className="w-head">{addForm}</div>)}
+        {footer}
       </>
     )
   }
@@ -146,7 +158,7 @@ export default function App() {
           <span className="brand-mark">
             <CloudIcon className="icon" />
           </span>
-          <span className="title">Weather</span>
+          <h1 className="title">Weather</h1>
         </span>
         <div className="topbar-end">
           {!phone && <span className="tertiary num">{status}</span>}
@@ -242,11 +254,14 @@ const Spinner = () => (
 )
 
 /** Open-Meteo's license asks for a visible credit. */
-const Credit = () => (
-  <p className="w-credit tertiary detail">
-    Weather data by{' '}
-    <a className="link" href="https://open-meteo.com/">
-      Open-Meteo.com
-    </a>
-  </p>
+const Footer = ({ children }: { children: ReactNode }) => (
+  <footer className="w-credit tertiary detail">
+    <span>
+      Weather data by{' '}
+      <a className="link" href="https://open-meteo.com/">
+        Open-Meteo.com
+      </a>
+    </span>
+    {children}
+  </footer>
 )

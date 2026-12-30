@@ -27,7 +27,7 @@ const api = () => request(app.getHttpServer());
 const control = (body: object) =>
   fetch(`${fakeUrl}/control`, { method: 'PATCH', body: JSON.stringify(body) });
 const add = async (query: string) =>
-  `/api/locations/${(await api().post('/api/locations').send({ query }).expect(201)).body.id}/weather`;
+  `/api/locations/${(await api().post('/api/locations').set('Authorization', 'Bearer test-owner-password').send({ query }).expect(201)).body.id}/weather`;
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
@@ -36,6 +36,7 @@ beforeEach(async () => {
   fakeUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
   vi.stubEnv('OPEN_METEO_URL', fakeUrl);
   vi.stubEnv('WEATHER_DB', ':memory:');
+  vi.stubEnv('OWNER_PASSWORD', 'test-owner-password');
 });
 
 afterEach(async () => {
@@ -105,6 +106,8 @@ test('a short cache shows the out-of-date copy, then recovers', async () => {
 test('uses the real service by default, and never with a shortened cache', () => {
   expect(readSettings({}).forecastUrl).toBe('https://api.open-meteo.com/v1/forecast');
   expect(readSettings({}).cacheMs).toBeUndefined();
+  expect(readSettings({}).limits).toBe(true);
+  expect(() => readSettings({ LIMITS: 'off' })).toThrow('OPEN_METEO_URL');
   expect(() => readSettings({ WEATHER_CACHE_SECONDS: '0' })).toThrow('OPEN_METEO_URL');
   expect(() =>
     readSettings({ OPEN_METEO_URL: 'https://api.open-meteo.com', WEATHER_CACHE_SECONDS: '0' }),

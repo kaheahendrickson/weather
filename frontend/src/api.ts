@@ -3,9 +3,12 @@ export interface Place {
   name: string
   region: string | null
   country: string | null
+  latitude: number
+  longitude: number
 }
 
-export interface SavedLocation extends Place {
+/** One of the featured cities, which everyone sees. */
+export interface FeaturedCity extends Place {
   id: number
 }
 
@@ -66,23 +69,39 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-export const searchCities = (query: string, signal: AbortSignal) =>
+export const searchCities = (query: string, signal?: AbortSignal) =>
   request<Place[]>(`/cities?q=${encodeURIComponent(query)}`, { signal })
 
-export const listLocations = () => request<SavedLocation[]>('/locations')
+export const listFeatured = () => request<FeaturedCity[]>('/locations')
 
-export const addLocation = (query: string, placeId?: number) =>
-  request<SavedLocation>('/locations', {
+export const getFeaturedWeather = (id: number) => request<Weather>(`/locations/${id}/weather`)
+
+export const getWeather = ({ latitude, longitude }: Place) =>
+  request<Weather>(`/weather?latitude=${latitude}&longitude=${longitude}`)
+
+// The rest changes the featured cities, so it needs the owner's password.
+
+const signed = (password: string) => ({
+  Authorization: `Bearer ${encodeURIComponent(password)}`,
+})
+
+/** Rejects when the password is wrong. */
+export const checkPassword = (password: string) =>
+  request<void>('/owner', { headers: signed(password) })
+
+export const addFeatured = (password: string, query: string, placeId?: number) =>
+  request<FeaturedCity>('/locations', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...signed(password) },
     body: JSON.stringify({ query, placeId }),
   })
 
-export const removeLocation = (id: number) =>
-  request<void>(`/locations/${id}`, { method: 'DELETE' })
+export const removeFeatured = (password: string, id: number) =>
+  request<void>(`/locations/${id}`, { method: 'DELETE', headers: signed(password) })
 
 /** Undoes the latest removal. */
-export const restoreLocation = (id: number) =>
-  request<SavedLocation>(`/locations/${id}/restore`, { method: 'POST' })
-
-export const getWeather = (id: number) => request<Weather>(`/locations/${id}/weather`)
+export const restoreFeatured = (password: string, id: number) =>
+  request<FeaturedCity>(`/locations/${id}/restore`, {
+    method: 'POST',
+    headers: signed(password),
+  })

@@ -1,6 +1,7 @@
 # Weather
 
-Save a list of cities and see the current weather and a 5-day forecast for each one.
+See the current weather and a 5-day forecast for a list of featured cities, and add your own.
+Your own cities stay in your browser.
 NestJS backend, React + Vite frontend, data from [Open-Meteo](https://open-meteo.com/).
 No API key needed.
 
@@ -24,6 +25,13 @@ npm install
 npm run dev
 ```
 
+**To change the featured cities**, start the backend with a password of 12 characters or more, then
+use "Owner sign-in" at the bottom of the page. Without a password, nobody can change them.
+
+```sh
+OWNER_PASSWORD='choose a long password' npm run start:dev
+```
+
 Vite forwards `/api` to the backend, so the browser never calls Open-Meteo itself.
 
 **Tests** (no network needed):
@@ -41,18 +49,27 @@ outages you switch on while it runs.
 | Method and path | What it does |
 | --- | --- |
 | `GET /api/cities?q=chi` | Cities matching a name, for the search suggestions |
-| `GET /api/locations` | Saved cities |
-| `POST /api/locations` | Save a city: `{"query": "Chicago"}`, plus an optional `placeId` to pick a specific match |
-| `DELETE /api/locations/{id}` | Remove a city |
-| `POST /api/locations/{id}/restore` | Undo the latest removal |
-| `GET /api/locations/{id}/weather` | Current weather and forecast for a saved city, with `fetchedAt` and `stale` |
+| `GET /api/weather?latitude=41.85&longitude=-87.65` | Weather for a visitor's own city, with `fetchedAt` and `stale` |
+| `GET /api/locations` | The featured cities |
+| `GET /api/locations/{id}/weather` | Weather for a featured city, in the same shape |
+| `GET /api/owner` | Owner only. 204 when the password is right |
+| `POST /api/locations` | Owner only. Add a featured city: `{"query": "Chicago"}`, plus an optional `placeId` to pick a specific match |
+| `DELETE /api/locations/{id}` | Owner only. Remove one |
+| `POST /api/locations/{id}/restore` | Owner only. Undo the latest removal |
 
-Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 404 for no match,
-409 for a city already saved, and 502 when Open-Meteo is down or sends something unusable.
+Owner routes need `Authorization: Bearer <password>`, with the password URL-encoded.
+
+Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 401 or
+403 for an owner route without the right password, 404 for no match, 409 for a city already saved or
+a full list, 429 for too many requests, 502 when Open-Meteo is down or sends something unusable, and
+503 when the backend is holding back calls to it.
 
 ## How it works
 
-- **Storage.** Saved cities live in SQLite at `backend/weather.db`, so they survive a restart.
+- **Two lists.** Everyone sees the featured cities, and only the owner changes them. A visitor's own
+  cities are kept in their browser's local storage, up to 20, so nobody else sees or changes them.
+  They stay on that one browser and go when its data is cleared.
+- **Storage.** The featured cities live in SQLite at `backend/weather.db`, so they survive a restart.
   It uses Node's built-in `node:sqlite`, so there is no database or native module to install.
   Node 22 prints a warning that this module is experimental.
   Set `WEATHER_DB` to use another path. Coordinates are stored when a city is added, so
@@ -60,8 +77,8 @@ Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input,
 - **Search results.** Open-Meteo's place data comes from GeoNames and includes islands, parks and
   airports. Only cities, towns and villages are offered, with those of known population first.
 - **Ambiguous names.** There are many Springfields. Suggestions show the region and country, and
-  submitting plain text takes the top match. The browser sends a place id, not
-  coordinates, and the backend looks the place up itself.
+  submitting plain text takes the top match. For a featured city the browser sends a place id,
+  and the backend looks the place up itself.
 - **One weather request per city.** A failure affects one card and not the page. If a refresh
   fails, the card keeps its last data and says it is out of date. The trade-off is more
   requests than Open-Meteo's multi-location call would need.
@@ -78,14 +95,56 @@ Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input,
 - **Units.** The API is metric. The °F/°C switch converts in the browser and is remembered there.
   It starts on °F for US English browsers and °C for others.
 
+## Limits
+
+Open-Meteo's free service allows [600 calls a minute, 5,000 an hour and 10,000 a day](https://open-meteo.com/en/terms),
+and can block an address that misuses it. These keep one visitor, or many, from using that up.
+
+| Limit | Value |
+| --- | --- |
+| All calls to Open-Meteo | 480 a minute, 4,000 an hour, 8,000 a day |
+| Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 3,000 a day each |
+| Searches per visitor | 40 a minute, 200 an hour, 1,000 a day |
+| Weather for own cities, per visitor | 120 a minute, 600 an hour, 1,000 a day |
+| Owner routes per visitor, which slows password guessing | 20 a minute each |
+| Any other route per visitor | 120 a minute, 2,000 an hour, 10,000 a day |
+| Featured cities | 20 |
+| Calls to Open-Meteo at once | 10, with 40 more waiting, 5 seconds each |
+
+- The shares leave enough for the featured cities, so they keep updating when the rest is used up.
+- Calls are counted in SQLite, so a restart doesn't reset them. Limits per visitor are in memory.
+- When calls run out, weather up to 3 hours old is shown and marked as out of date.
+- After Open-Meteo answers 429, calls stop for a minute, doubling each time up to an hour, or for as
+  long as it asks. After 5 outages in a row they stop for 30 seconds.
+- The numbers are starting points. They are in `call-budget.ts`, `gate.ts` and `visitor-limits.ts`.
+
+## Before it goes public
+
+The backend only listens on this machine for now. These settings are for running it behind a proxy
+such as Vercel:
+
+| Setting | What it does |
+| --- | --- |
+| `OWNER_PASSWORD` | Lets the owner change the featured cities |
+| `ORIGIN_SECRET` | Refuses requests whose `x-origin-secret` header doesn't match, so nobody can skip the proxy. Also hides `/docs` |
+| `VISITOR_IP_HEADER` | The header with the visitor's address. Without it, all visitors behind the proxy share one limit |
+
+With Vercel in front of Railway, `VISITOR_IP_HEADER` should be `x-vercel-forwarded-for`, because Railway
+replaces the usual headers. Check on the first deployment that it arrives. Vercel can
+[add the secret](https://vercel.com/docs/routing/rewrites#restricting-your-origin-to-vercel-traffic)
+to every request it forwards. Its firewall's free plan also allows one rate-limit rule, set in its
+dashboard: 100 requests a minute per address on `/api` is a good start.
+
 ## Layout
 
 ```
 backend/src/cities/         search suggestions
-backend/src/locations/      saved cities: routes, rules and SQLite storage
-backend/src/open-meteo/     geocoding and forecast client
+backend/src/access/         owner password, trusted proxy and limits per visitor
+backend/src/locations/      featured cities: routes, rules and SQLite storage
+backend/src/open-meteo/     geocoding and forecast client, its cache and call limits
 fake-open-meteo/            stand-in for Open-Meteo, for stress and error tests
-frontend/src/useCities.ts   saved cities, their weather, and the actions on them
+frontend/src/useCities.ts   both lists of cities, their weather, and the actions on them
+frontend/src/ownCities.ts   the visitor's own cities in local storage
 frontend/src/App.tsx        page shell, and the choice between the two layouts
 frontend/src/groundwork/    design system: tokens, components, font (unmodified copy)
 ```

@@ -7,7 +7,7 @@ import { useCitySearch } from './useCitySearch'
 
 export interface AddCityProps {
   savedPlaceIds: Set<number>
-  onAdd: (query: string, placeId?: number) => Promise<void>
+  onAdd: (query: string, place?: Place) => Promise<void>
 }
 
 /** Desktop: a search field with a suggestion menu, and a button. */

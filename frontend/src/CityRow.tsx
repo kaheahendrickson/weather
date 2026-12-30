@@ -6,7 +6,7 @@ import { Facts, isLikely, NextDays } from './WeatherDetails'
 import { WeatherIcon } from './WeatherIcon'
 
 /** Phone: one row per city, which opens in place for the details. */
-export function CityRow({ location, weather, unit, onRetry, onRemove }: CityProps) {
+export function CityRow({ place, weather, unit, onRetry, onRemove }: CityProps) {
   const { data, failed, loading } = weather
 
   if (!data) {
@@ -14,7 +14,7 @@ export function CityRow({ location, weather, unit, onRetry, onRemove }: CityProp
       <div className="w-row w-row-line has-problem" role="status">
         <ExclamationTriangleIcon className="icon icon-lg w-warn" />
         <span className="cell-stack">
-          <span className="title-group">{location.name}</span>
+          <span className="title-group">{place.name}</span>
           <span className="secondary">No weather yet. The service didn’t answer.</span>
         </span>
         <button type="button" className="btn btn-secondary" onClick={onRetry} disabled={loading}>
@@ -22,7 +22,7 @@ export function CityRow({ location, weather, unit, onRetry, onRemove }: CityProp
         </button>
       </div>
     ) : (
-      <Placeholder name={location.name} />
+      <Placeholder name={place.name} />
     )
   }
 
@@ -34,7 +34,7 @@ export function CityRow({ location, weather, unit, onRetry, onRemove }: CityProp
       <summary>
         <WeatherIcon code={current.weatherCode} isDay={current.isDay} />
         <span className="cell-stack">
-          <span className="title-group truncate">{location.name}</span>
+          <span className="title-group truncate">{place.name}</span>
           {failed ? (
             <span className="w-warn-text truncate">Couldn’t refresh</span>
           ) : (
@@ -64,17 +64,19 @@ export function CityRow({ location, weather, unit, onRetry, onRemove }: CityProp
         <ChevronDownIcon className="icon chev" />
       </summary>
       <div className="w-row-open">
-        <span className="tertiary">{regionLabel(location)}</span>
+        <span className="tertiary">{regionLabel(place)}</span>
         <Facts weather={data} unit={unit} />
         <NextDays weather={data} unit={unit} />
-        <button
-          type="button"
-          className="btn btn-tertiary btn-destructive btn-lg"
-          onClick={onRemove}
-        >
-          <TrashIcon className="icon" />
-          Remove {location.name}
-        </button>
+        {onRemove && (
+          <button
+            type="button"
+            className="btn btn-tertiary btn-destructive btn-lg"
+            onClick={onRemove}
+          >
+            <TrashIcon className="icon" />
+            Remove {place.name}
+          </button>
+        )}
       </div>
     </details>
   )

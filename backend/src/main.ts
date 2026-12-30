@@ -6,8 +6,11 @@ import { configureApp } from './configure-app.js';
 const app = configureApp(await NestFactory.create(AppModule));
 app.enableShutdownHooks();
 
-const config = new DocumentBuilder().setTitle('Weather').build();
-SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, config));
+// The interactive docs are for development. Behind a proxy the app is public.
+if (!process.env.ORIGIN_SECRET && process.env.NODE_ENV !== 'production') {
+  const config = new DocumentBuilder().setTitle('Weather').build();
+  SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, config));
+}
 
-// Single-user app with no login, so it only listens on this machine.
+// Only listens on this machine. See "Before it goes public" in the README.
 await app.listen(process.env.PORT ?? 8000, '127.0.0.1');
