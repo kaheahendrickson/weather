@@ -39,10 +39,11 @@ const ENDPOINTS = {
   '/v1/forecast': {
     name: 'forecast',
     answer(params) {
-      only(params, ['latitude', 'longitude', 'current', 'daily', 'timezone', 'forecast_days']);
+      only(params, ['latitude', 'longitude', 'current', 'daily', 'hourly', 'timezone', 'forecast_days']);
       const current = list(params, 'current');
       const daily = list(params, 'daily');
-      const unknown = unknownFields(current, daily);
+      const hourly = list(params, 'hourly');
+      const unknown = unknownFields(current, daily, hourly);
       if (unknown.length) throw new BadRequest(`The fake doesn't support: ${unknown.join(', ')}.`);
       const timezone = params.get('timezone');
       if (timezone && timezone !== 'auto' && timezone !== 'GMT') {
@@ -55,6 +56,7 @@ const ENDPOINTS = {
         auto: timezone === 'auto',
         current,
         daily,
+        hourly,
       });
     },
     wrongShape: { current: {} },

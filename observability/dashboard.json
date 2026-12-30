@@ -222,7 +222,7 @@
       "id": 4,
       "type": "stat",
       "title": "Open-Meteo requests a minute",
-      "description": "The real service's free limit is 600 calls a minute. It counts each forecast as 1.1 calls. Stress tests use the fake, which has no limit.",
+      "description": "The real service's free limit is 600 calls a minute. It counts each forecast as 1.2 calls. Stress tests use the fake, which has no limit.",
       "datasource": {
         "type": "prometheus",
         "uid": "${metrics}"
@@ -278,7 +278,7 @@
       "id": 15,
       "type": "stat",
       "title": "Open-Meteo requests in 24 hours",
-      "description": "The real service's free limit is 10,000 calls a day. It counts each forecast as 1.1 calls.",
+      "description": "The real service's free limit is 10,000 calls a day. It counts each forecast as 1.2 calls.",
       "datasource": {
         "type": "prometheus",
         "uid": "${metrics}"

@@ -17,6 +17,7 @@ export class DailyForecast {
   description: string;
   high: number | null;
   low: number | null;
+  /** The highest of the day. For today, only of the hours still to come. */
   precipitationChance: number | null;
   precipitationKind: 'rain' | 'snow';
 }

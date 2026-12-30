@@ -44,8 +44,12 @@ const DAILY_FIELDS = [
   'precipitation_probability_max',
   'cloud_cover_mean',
 ];
+const HOURLY_FIELDS = ['precipitation_probability'];
 // Open-Meteo counts more than 10 variables as more than one call: https://open-meteo.com/en/pricing
-const FORECAST_COST = Math.max(1, (CURRENT_FIELDS.length + DAILY_FIELDS.length) / 10);
+const FORECAST_COST = Math.max(
+  1,
+  (CURRENT_FIELDS.length + DAILY_FIELDS.length + HOURLY_FIELDS.length) / 10,
+);
 const TIMEOUT_MS = 5_000;
 
 // About a kilometre, finer than most forecast models. Nearby coordinates share one copy.
@@ -116,6 +120,32 @@ interface ForecastResponse {
     precipitation_probability_max: (number | null)[];
     cloud_cover_mean: (number | null)[];
   };
+  hourly: {
+    time: string[];
+    precipitation_probability: (number | null)[];
+  };
+}
+
+/** What the cache keeps. The hours let an older copy still tell what is left of today. */
+interface SavedForecast {
+  forecast: Forecast;
+  hours: ForecastResponse['hourly'];
+}
+
+/**
+ * The highest chance of rain or snow from now to midnight in the city, or null when unknown.
+ * The day's own maximum also counts the hours that have passed.
+ */
+function chanceLeftToday({ forecast, hours }: SavedForecast): number | null {
+  const cityClock = (at: number) =>
+    new Date(at + forecast.utcOffsetSeconds * 1000).toISOString().slice(0, 16);
+  const now = cityClock(Date.now());
+  const midnight = `${cityClock(Date.now() + 24 * HOUR).slice(0, 10)}T00:00`;
+  // Each value is for the hour that ends at its time.
+  const left = hours.precipitation_probability.filter(
+    (chance, index) => chance !== null && hours.time[index]! > now && hours.time[index]! <= midnight,
+  ) as number[];
+  return left.length ? Math.max(...left) : null;
 }
 
 @Injectable()
@@ -125,7 +155,7 @@ export class OpenMeteoService {
   private readonly gate = new Gate(this.settings.limits);
 
   // Current conditions come from 15-minutely data, so asking more often gains little.
-  private readonly forecasts = this.cache<Forecast>('forecast', 15 * MINUTE, 3 * HOUR);
+  private readonly forecasts = this.cache<SavedForecast>('forecast', 15 * MINUTE, 3 * HOUR);
   private readonly searches = this.cache<Place[]>('search', 24 * HOUR, 24 * HOUR);
 
   constructor(private readonly budget: CallBudget) {}
@@ -151,7 +181,15 @@ export class OpenMeteoService {
       cacheKey(place),
       () => this.fetchForecast(latitude, longitude, purpose),
     );
-    return { ...value, fetchedAt: new Date(fetchedAt).toISOString(), stale };
+    const [today, ...nextDays] = value.forecast.daily;
+    return {
+      ...value.forecast,
+      daily: today
+        ? [{ ...today, precipitationChance: chanceLeftToday(value) }, ...nextDays]
+        : [],
+      fetchedAt: new Date(fetchedAt).toISOString(),
+      stale,
+    };
   }
 
   /** Tests against the fake can shorten the cache, or turn it off with 0. */
@@ -192,7 +230,7 @@ export class OpenMeteoService {
     latitude: number,
     longitude: number,
     purpose: Purpose,
-  ): Promise<Forecast> {
+  ): Promise<SavedForecast> {
     return this.get(
       purpose,
       this.settings.forecastUrl,
@@ -201,37 +239,44 @@ export class OpenMeteoService {
         longitude,
         current: CURRENT_FIELDS.join(),
         daily: DAILY_FIELDS.join(),
+        hourly: HOURLY_FIELDS.join(),
         timezone: 'auto',
         forecast_days: FORECAST_DAYS,
       },
-      ({ current, daily, utc_offset_seconds }: ForecastResponse) => ({
-        utcOffsetSeconds: utc_offset_seconds,
-        current: {
-          time: current.time,
-          temperature: current.temperature_2m,
-          feelsLike: current.apparent_temperature,
-          humidity: current.relative_humidity_2m,
-          windSpeed: current.wind_speed_10m,
-          weatherCode: current.weather_code,
-          description: describe(current.weather_code),
-          isDay: current.is_day === 1,
+      ({ current, daily, hourly, utc_offset_seconds }: ForecastResponse) => ({
+        hours: {
+          time: hourly.time,
+          precipitation_probability: hourly.precipitation_probability,
         },
-        // Open-Meteo sends one array per field. Turn them into one object per day.
-        daily: daily.time.map((date, day) => {
-          const worstCode = daily.weather_code[day] ?? null;
-          const precipitationChance = daily.precipitation_probability_max[day] ?? null;
-          const cloudCover = daily.cloud_cover_mean[day] ?? null;
-          const weatherCode = dayCode(worstCode, precipitationChance, cloudCover);
-          return {
-            date,
-            weatherCode,
-            description: describe(weatherCode),
-            high: daily.temperature_2m_max[day] ?? null,
-            low: daily.temperature_2m_min[day] ?? null,
-            precipitationChance,
-            precipitationKind: isSnow(worstCode) ? 'snow' : 'rain',
-          };
-        }),
+        forecast: {
+          utcOffsetSeconds: utc_offset_seconds,
+          current: {
+            time: current.time,
+            temperature: current.temperature_2m,
+            feelsLike: current.apparent_temperature,
+            humidity: current.relative_humidity_2m,
+            windSpeed: current.wind_speed_10m,
+            weatherCode: current.weather_code,
+            description: describe(current.weather_code),
+            isDay: current.is_day === 1,
+          },
+          // Open-Meteo sends one array per field. Turn them into one object per day.
+          daily: daily.time.map((date, day) => {
+            const worstCode = daily.weather_code[day] ?? null;
+            const precipitationChance = daily.precipitation_probability_max[day] ?? null;
+            const cloudCover = daily.cloud_cover_mean[day] ?? null;
+            const weatherCode = dayCode(worstCode, precipitationChance, cloudCover);
+            return {
+              date,
+              weatherCode,
+              description: describe(weatherCode),
+              high: daily.temperature_2m_max[day] ?? null,
+              low: daily.temperature_2m_min[day] ?? null,
+              precipitationChance,
+              precipitationKind: isSnow(worstCode) ? 'snow' : 'rain',
+            };
+          }),
+        },
       }),
     );
   }

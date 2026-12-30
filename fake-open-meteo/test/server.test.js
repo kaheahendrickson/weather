@@ -39,6 +39,14 @@ test('makes a repeatable forecast with the requested fields', async () => {
   assert.equal(first.daily.time.length, 5);
   assert.equal(first.daily.time[0], first.current.time.slice(0, 10));
   assert.deepEqual((await json(FORECAST)).daily, first.daily);
+
+  const rain = await json(
+    '/v1/forecast?latitude=41.85&longitude=-87.65&daily=precipitation_probability_max&hourly=precipitation_probability&timezone=auto&forecast_days=2',
+  );
+  const { time, precipitation_probability: chances } = rain.hourly;
+  assert.equal(time.length, 48);
+  assert.equal(time[25], `${rain.daily.time[1]}T01:00`);
+  assert.equal(Math.max(...chances.slice(0, 24)), rain.daily.precipitation_probability_max[0]);
 });
 
 test('refuses what it does not support', async () => {
