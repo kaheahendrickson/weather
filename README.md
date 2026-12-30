@@ -44,7 +44,7 @@ npm test
 ```
 
 **Stress and error tests** run against a [fake Open-Meteo](fake-open-meteo/README.md), with delays and
-outages you switch on while it runs.
+outages you switch on while it runs. A [local dashboard](observability/README.md) charts them.
 
 ## API
 
@@ -161,6 +161,7 @@ backend/src/access/         trusted proxy and limits per visitor
 backend/src/locations/      featured cities: routes, rules and SQLite storage
 backend/src/open-meteo/     geocoding and forecast client, its cache and call limits
 fake-open-meteo/            stand-in for Open-Meteo, for stress and error tests
+observability/              local dashboard for stress tests
 frontend/src/useCities.ts   both lists of cities, their weather, and the actions on them
 frontend/src/ownCities.ts   the visitor's own cities in local storage
 frontend/src/App.tsx        page shell, and the choice between the two layouts
