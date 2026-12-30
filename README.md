@@ -63,7 +63,7 @@ and a [local dashboard](observability/README.md) charts them.
 
 ## AI tool usage
 
-Built with Claude Code. Claude wrote most of the code, tests and documentation, and did the research,
+Built with Claude Code. Claude wrote all of the code, tests and documentation, and did the research,
 the stress tests and the reviews. I set the direction and made the main decisions, including NestJS,
 the 15-minute cache, keeping cities in the browser and where to host it, and I merged the pull requests.
 Changes to main have to pass automated checks: backend tests, type checks and the frontend build. The
