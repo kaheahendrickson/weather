@@ -25,11 +25,13 @@ npm install
 npm run dev
 ```
 
-**To change the featured cities**, start the backend with a password of 12 characters or more, then
-use "Owner sign-in" at the bottom of the page. Without a password, nobody can change them.
+**To change the featured cities**, use the command line in the `backend` folder, after the backend
+has been started or built once. The page shows the change when it is reloaded.
 
 ```sh
-OWNER_PASSWORD='choose a long password' npm run start:dev
+npm run featured -- list
+npm run featured -- add "New York"
+npm run featured -- remove "New York"
 ```
 
 Vite forwards `/api` to the backend, so the browser never calls Open-Meteo itself.
@@ -52,21 +54,16 @@ outages you switch on while it runs.
 | `GET /api/weather?latitude=41.85&longitude=-87.65` | Weather for a visitor's own city, with `fetchedAt` and `stale` |
 | `GET /api/locations` | The featured cities |
 | `GET /api/locations/{id}/weather` | Weather for a featured city, in the same shape |
-| `GET /api/owner` | Owner only. 204 when the password is right |
-| `POST /api/locations` | Owner only. Add a featured city: `{"query": "Chicago"}`, plus an optional `placeId` to pick a specific match |
-| `DELETE /api/locations/{id}` | Owner only. Remove one |
-| `POST /api/locations/{id}/restore` | Owner only. Undo the latest removal |
 
-Owner routes need `Authorization: Bearer <password>`, with the password URL-encoded.
+The featured cities can't be changed through the API.
 
-Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 401 or
-403 for an owner route without the right password, 404 for no match, 409 for a city already saved or
-a full list, 429 for too many requests, 502 when Open-Meteo is down or sends something unusable, and
-503 when the backend is holding back calls to it.
+Errors come back as `{"statusCode", "error", "message"}`: 400 for invalid input, 404 for
+an unknown city, 429 for too many requests, 502 when Open-Meteo is down or sends something unusable,
+and 503 when the backend is holding back calls to it.
 
 ## How it works
 
-- **Two lists.** Everyone sees the featured cities, and only the owner changes them. A visitor's own
+- **Two lists.** Everyone sees the featured cities, and they change only from the command line. A visitor's own
   cities are kept in their browser's local storage, up to 20, so nobody else sees or changes them.
   They stay on that one browser and go when its data is cleared.
 - **Storage.** The featured cities live in SQLite at `backend/weather.db`, so they survive a restart.
@@ -77,13 +74,12 @@ a full list, 429 for too many requests, 502 when Open-Meteo is down or sends som
 - **Search results.** Open-Meteo's place data comes from GeoNames and includes islands, parks and
   airports. Only cities, towns and villages are offered, with those of known population first.
 - **Ambiguous names.** There are many Springfields. Suggestions show the region and country, and
-  submitting plain text takes the top match. For a featured city the browser sends a place id,
-  and the backend looks the place up itself.
+  submitting plain text takes the top match. The `featured` command also takes the top match,
+  lists the others, and accepts a place id to pick one.
 - **One weather request per city.** A failure affects one card and not the page. If a refresh
   fails, the card keeps its last data and says it is out of date. The trade-off is more
   requests than Open-Meteo's multi-location call would need.
-- **Undo.** Removing a city hides its row, so undo puts it back in the same place in the list.
-  Only the latest removal is kept.
+- **Undo.** Removing one of your own cities can be undone, which puts it back in the same place.
 - **Two layouts.** Desktop shows a card per city. Below 640px, each city is a row that opens in
   place, and adding a city has its own screen. Both share the same state and data code.
 - **Shared cache.** The backend keeps each city's weather in memory for 15 minutes and gives
@@ -106,7 +102,6 @@ and can block an address that misuses it. These keep one visitor, or many, from 
 | Of those, for searches, and for visitors' own cities | 180 a minute, 1,500 an hour, 3,000 a day each |
 | Searches per visitor | 40 a minute, 200 an hour, 1,000 a day |
 | Weather for own cities, per visitor | 120 a minute, 600 an hour, 1,000 a day |
-| Owner routes per visitor, which slows password guessing | 20 a minute each |
 | Any other route per visitor | 120 a minute, 2,000 an hour, 10,000 a day |
 | Featured cities | 20 |
 | Calls to Open-Meteo at once | 10, with 40 more waiting, 5 seconds each |
@@ -125,7 +120,6 @@ such as Vercel:
 
 | Setting | What it does |
 | --- | --- |
-| `OWNER_PASSWORD` | Lets the owner change the featured cities |
 | `ORIGIN_SECRET` | Refuses requests whose `x-origin-secret` header doesn't match, so nobody can skip the proxy. Also hides `/docs` |
 | `VISITOR_IP_HEADER` | The header with the visitor's address. Without it, all visitors behind the proxy share one limit |
 
@@ -139,7 +133,7 @@ dashboard: 100 requests a minute per address on `/api` is a good start.
 
 ```
 backend/src/cities/         search suggestions
-backend/src/access/         owner password, trusted proxy and limits per visitor
+backend/src/access/         trusted proxy and limits per visitor
 backend/src/locations/      featured cities: routes, rules and SQLite storage
 backend/src/open-meteo/     geocoding and forecast client, its cache and call limits
 fake-open-meteo/            stand-in for Open-Meteo, for stress and error tests

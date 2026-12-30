@@ -78,30 +78,3 @@ export const getFeaturedWeather = (id: number) => request<Weather>(`/locations/$
 
 export const getWeather = ({ latitude, longitude }: Place) =>
   request<Weather>(`/weather?latitude=${latitude}&longitude=${longitude}`)
-
-// The rest changes the featured cities, so it needs the owner's password.
-
-const signed = (password: string) => ({
-  Authorization: `Bearer ${encodeURIComponent(password)}`,
-})
-
-/** Rejects when the password is wrong. */
-export const checkPassword = (password: string) =>
-  request<void>('/owner', { headers: signed(password) })
-
-export const addFeatured = (password: string, query: string, placeId?: number) =>
-  request<FeaturedCity>('/locations', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...signed(password) },
-    body: JSON.stringify({ query, placeId }),
-  })
-
-export const removeFeatured = (password: string, id: number) =>
-  request<void>(`/locations/${id}`, { method: 'DELETE', headers: signed(password) })
-
-/** Undoes the latest removal. */
-export const restoreFeatured = (password: string, id: number) =>
-  request<FeaturedCity>(`/locations/${id}/restore`, {
-    method: 'POST',
-    headers: signed(password),
-  })

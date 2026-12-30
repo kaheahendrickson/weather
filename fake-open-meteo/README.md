@@ -76,9 +76,9 @@ internet. The fake weather itself needs no token.
 npm run load -- --cities 200 --users 100 --seconds 30
 ```
 
-It saves that many Testvilles in the backend, then has the users ask for their weather nonstop. It
+It searches for that many Testvilles, then has the users ask for their weather nonstop. It
 reports speed, answers and how many calls reached the fake. Set any delay or failure before or
-during the run, but keep search working while it saves the cities. With a token, set
+during the run, but keep search working while it finds the cities. With a token, set
 `CONTROL_TOKEN` here too.
 
 It first checks that the backend really uses this fake, and stops if not. Never aim a load test at
@@ -107,7 +107,7 @@ Open-Meteo, the pauses after failures and the 20-city maximum. To test them, tur
 LIMITS=on npm run start:fake
 ```
 
-Saving more than 20 test cities needs them off. The owner password is `fake-owner-password`.
+The load test needs them off.
 
 ## Tests
 

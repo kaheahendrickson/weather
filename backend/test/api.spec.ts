@@ -9,6 +9,8 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { Database } from '../src/database.js';
+import { LocationsService } from '../src/locations/locations.service.js';
 import { SharedCache } from '../src/open-meteo/shared-cache.js';
 
 const CHICAGO = {
@@ -83,15 +85,13 @@ async function start() {
 }
 
 const api = () => request(app.getHttpServer());
-const PASSWORD = 'correct horse 🐎';
-const OWNER = { Authorization: `Bearer ${encodeURIComponent(PASSWORD)}` };
-const add = (body: object) => api().post('/api/locations').set(OWNER).send(body);
+const featured = () => app.get(LocationsService);
+const add = async (name: string, placeId?: number) => (await featured().add(name, placeId)).added;
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
   folder = mkdtempSync(join(tmpdir(), 'weather-'));
   vi.stubEnv('WEATHER_DB', join(folder, 'test.db'));
-  vi.stubEnv('OWNER_PASSWORD', PASSWORD);
   vi.stubGlobal('fetch', upstream.mockClear());
   forecast = () => Response.json(FORECAST);
   await start();
@@ -105,45 +105,28 @@ afterEach(async () => {
 });
 
 test('adds, lists and removes a city', async () => {
-  const created = await add({ query: ' Chicago ' }).expect(201);
-  expect(created.body).toMatchObject({ placeId: 4887398, region: 'Illinois' });
-  await api().get('/api/locations').expect(200, [created.body]);
+  const added = await add('Chicago');
+  expect(added).toMatchObject({ placeId: 4887398, region: 'Illinois' });
+  expect((await api().get('/api/locations').expect(200)).body).toEqual([added]);
 
-  const url = `/api/locations/${created.body.id}`;
-  await api().delete(url).set(OWNER).expect(204);
+  featured().remove(added.id);
   await api().get('/api/locations').expect(200, []);
-  await api().delete(url).set(OWNER).expect(404);
+  await api().get(`/api/locations/${added.id}/weather`).expect(404);
+  expect(() => featured().remove(added.id)).toThrow('isn’t featured');
+  await add('Chicago');
+  expect(featured().list()).toHaveLength(1);
+});
+
+test('the API cannot change the featured cities', async () => {
+  const { id } = await add('Chicago');
+  await api().post('/api/locations').send({ query: 'Springfield' }).expect(404);
+  await api().delete(`/api/locations/${id}`).expect(404);
+  expect(featured().list()).toHaveLength(1);
 });
 
 test('suggests only towns, with known populations first', async () => {
   const { body } = await api().get('/api/cities').query({ q: 'Honolulu' }).expect(200);
   expect(body.map((place: { placeId: number }) => place.placeId)).toEqual([12, 16, 11, 15, 17]);
-});
-
-test('restores the latest removal to its old position', async () => {
-  const chicago = (await add({ query: 'Chicago' })).body;
-  const missouri = (await add({ query: 'Springfield' })).body;
-  const illinois = (await add({ query: 'Springfield', placeId: 2 })).body;
-
-  await api().delete(`/api/locations/${chicago.id}`).set(OWNER).expect(204);
-  await api().get(`/api/locations/${chicago.id}/weather`).expect(404);
-  await api().post(`/api/locations/${chicago.id}/restore`).set(OWNER).expect(200, chicago);
-  await api().get('/api/locations').expect(200, [chicago, missouri, illinois]);
-
-  // Only the latest removal can be undone, and only once.
-  await api().delete(`/api/locations/${chicago.id}`).set(OWNER);
-  await api().delete(`/api/locations/${missouri.id}`).set(OWNER);
-  await api().post(`/api/locations/${chicago.id}/restore`).set(OWNER).expect(404);
-  await api().post(`/api/locations/${missouri.id}/restore`).set(OWNER).expect(200);
-  await api().post(`/api/locations/${missouri.id}/restore`).set(OWNER).expect(404);
-});
-
-test('a removed city can be added again', async () => {
-  const { id } = (await add({ query: 'Chicago' })).body;
-  await api().delete(`/api/locations/${id}`).set(OWNER);
-  await add({ query: 'Chicago' }).expect(201);
-  const { body } = await api().get('/api/locations');
-  expect(body).toHaveLength(1);
 });
 
 test('opens a database written by the first version', async () => {
@@ -165,8 +148,19 @@ test('opens a database written by the first version', async () => {
   expect(body).toMatchObject([{ id: 7, name: 'Tokyo' }]);
 });
 
+test('drops cities that an earlier version only hid', async () => {
+  const { id } = await add('Chicago');
+  app.get(Database).exec('ALTER TABLE locations ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
+  app.get(Database).exec(`UPDATE locations SET removed = 1 WHERE id = ${id}`);
+  await add('Springfield');
+  await app.close();
+  await start();
+  expect(featured().list().map(({ name }) => name)).toEqual(['Springfield']);
+  await add('Chicago');
+});
+
 test('keeps saved cities after a restart', async () => {
-  await add({ query: 'Chicago' });
+  await add('Chicago');
   await app.close();
   await start();
   const { body } = await api().get('/api/locations');
@@ -174,30 +168,28 @@ test('keeps saved cities after a restart', async () => {
 });
 
 test('uses the top match unless one is picked', async () => {
-  expect((await add({ query: 'Springfield' })).body.region).toBe('Missouri');
-  expect((await add({ query: 'Springfield', placeId: 2 })).body.region).toBe('Illinois');
+  const { added, others } = await featured().add('Springfield');
+  expect(added.region).toBe('Missouri');
+  expect(others.map(({ placeId }) => placeId)).toEqual([2]);
+  expect((await add('Springfield', 2)).region).toBe('Illinois');
 });
 
-test('rejects a city that is already saved', async () => {
-  await add({ query: 'Chicago' });
-  const { body } = await add({ query: 'Chicago' }).expect(409);
-  expect(body.message).toBe('Chicago, Illinois, United States is already on your list.');
+test('rejects unknown cities and ones already saved', async () => {
+  await add('Chicago');
+  await expect(add('Chicago')).rejects.toThrow(
+    'Chicago, Illinois, United States is already a featured city.',
+  );
+  await expect(add('Nowhereville')).rejects.toThrow('No city matches');
+  await expect(add('Chicago', 999)).rejects.toThrow('No city matches');
 });
 
-test('rejects unknown and blank names', async () => {
-  await add({ query: 'Nowhereville' }).expect(404);
-  await add({ query: 'Chicago', placeId: 999 }).expect(404);
-
-  upstream.mockClear();
-  const { body } = await add({ query: '   ' }).expect(400);
-  expect(body.message).toEqual(['Enter a city name.']);
-  await add({}).expect(400);
+test('a blank search asks nobody', async () => {
   await api().get('/api/cities').query({ q: ' ' }).expect(200, []);
   expect(upstream).not.toHaveBeenCalled();
 });
 
 test('reshapes the weather for the frontend', async () => {
-  const { id } = (await add({ query: 'Chicago' })).body;
+  const { id } = await add('Chicago');
   const { body } = await api().get(`/api/locations/${id}/weather`).expect(200);
 
   expect(body.current).toEqual({
@@ -228,7 +220,7 @@ test.each<[string, () => Response]>([
   ['a body that is not JSON', () => new Response('not json')],
   ['a body with missing fields', () => Response.json({ current: {} })],
 ])('answers 502 on %s', async (_, failure) => {
-  const { id } = (await add({ query: 'Chicago' })).body;
+  const { id } = await add('Chicago');
   forecast = failure;
   const { body } = await api().get(`/api/locations/${id}/weather`).expect(502);
   expect(body.message).toContain('weather service');
@@ -248,7 +240,7 @@ describe('shared weather cache', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at(0);
-    url = `/api/locations/${(await add({ query: 'Chicago' })).body.id}/weather`;
+    url = `/api/locations/${(await add('Chicago')).id}/weather`;
     upstream.mockClear();
   });
   afterEach(() => {
@@ -282,7 +274,7 @@ describe('shared weather cache', () => {
   });
 
   test('each city has its own copy', async () => {
-    const other = (await add({ query: 'Springfield' })).body.id;
+    const other = (await add('Springfield')).id;
     upstream.mockClear();
     await api().get(url);
     await api().get(`/api/locations/${other}/weather`);
@@ -325,7 +317,7 @@ describe('shared weather cache', () => {
     const search = () => api().get('/api/cities').query({ q: 'Springfield' }).expect(200);
     await search();
     await search();
-    await add({ query: 'springfield', placeId: 2 }).expect(201);
+    await add('springfield', 2);
     expect(upstream).toHaveBeenCalledTimes(1);
     at(24 * 60);
     await search();

@@ -3,9 +3,6 @@
 import { parseArgs } from 'node:util';
 import { TEST_CITIES } from './places.js';
 
-// The one `npm run start:fake` sets.
-const OWNER_PASSWORD = process.env.OWNER_PASSWORD ?? 'fake-owner-password';
-
 const { values } = parseArgs({
   options: {
     backend: { type: 'string', default: 'http://127.0.0.1:8001' },
@@ -51,29 +48,22 @@ async function checkBackendUsesFake() {
   }
 }
 
-async function saveCities() {
+async function findCities() {
+  const found = [];
   for (let number = 1; number <= cities; number++) {
-    const response = await fetch(`${values.backend}/api/locations`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${encodeURIComponent(OWNER_PASSWORD)}`,
-      },
-      body: JSON.stringify({ query: `Testville ${number}` }),
-    });
-    await response.arrayBuffer();
-    // 409: saved by an earlier run.
-    if (response.status !== 201 && response.status !== 409) {
-      stop(`Saving Testville ${number} answered ${response.status}. Turn search failures off first.`);
+    const response = await fetch(`${values.backend}/api/cities?q=Testville ${number}`);
+    if (!response.ok) {
+      stop(`Searching for Testville ${number} answered ${response.status}. Turn search failures off, and the backend's limits.`);
     }
+    const [place] = await response.json();
+    found.push(`latitude=${place.latitude}&longitude=${place.longitude}`);
   }
-  const saved = await (await fetch(`${values.backend}/api/locations`)).json();
-  return saved.filter(({ name }) => name.startsWith('Testville ')).slice(0, cities);
+  return found;
 }
 
 await checkBackendUsesFake();
-console.log(`Saving ${cities} test cities…`);
-const saved = await saveCities();
+console.log(`Finding ${cities} test cities…`);
+const places = await findCities();
 
 console.log(`${users} users for ${seconds} seconds…`);
 const before = (await report()).stats.forecast.requests;
@@ -84,11 +74,11 @@ const end = started + seconds * 1000;
 
 async function user() {
   while (performance.now() < end) {
-    const { id } = saved[Math.floor(Math.random() * saved.length)];
+    const place = places[Math.floor(Math.random() * places.length)];
     const start = performance.now();
     let outcome;
     try {
-      const response = await fetch(`${values.backend}/api/locations/${id}/weather`);
+      const response = await fetch(`${values.backend}/api/weather?${place}`);
       const { stale } = await response.json();
       outcome = `${response.status}${stale ? ' (out of date)' : ''}`;
     } catch {

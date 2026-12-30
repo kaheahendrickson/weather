@@ -10,14 +10,14 @@ import { readAccessSettings } from '../src/access/access-settings.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { Database } from '../src/database.js';
+import { featuredCommand } from '../src/locations/featured-command.js';
+import { LocationsService } from '../src/locations/locations.service.js';
 import { BusyException, CallBudget, Purpose } from '../src/open-meteo/call-budget.js';
 import { Gate, OutageError, RefusedError } from '../src/open-meteo/gate.js';
 
 const MINUTE = 60_000;
 const START = Date.parse('2026-01-05T15:00:00Z');
 const at = (minutes: number) => vi.setSystemTime(START + minutes * MINUTE);
-const PASSWORD = 'test-owner-password';
-const OWNER = { Authorization: `Bearer ${PASSWORD}` };
 const FORECAST = {
   current: { time: '2026-01-05T09:15', is_day: 1 },
   daily: {
@@ -48,7 +48,8 @@ async function start() {
   await app.init();
 }
 const api = () => request(app.getHttpServer());
-const addTown = (id: number) => api().post('/api/locations').set(OWNER).send({ query: `Town ${id}` });
+const featured = () => app.get(LocationsService);
+const addTown = async (id: number) => (await featured().add(`Town ${id}`)).added;
 const weatherAt = (latitude: number, longitude = latitude) =>
   api().get('/api/weather').query({ latitude, longitude });
 
@@ -58,7 +59,6 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   at(0);
   vi.stubEnv('WEATHER_DB', join(folder, 'test.db'));
-  vi.stubEnv('OWNER_PASSWORD', PASSWORD);
   vi.stubGlobal('fetch', upstream.mockClear());
   answer = () => Response.json(FORECAST);
   await start();
@@ -72,46 +72,29 @@ afterEach(async () => {
   rmSync(folder, { recursive: true });
 });
 
-describe('the featured cities', () => {
-  test('can be read by anyone and changed only by the owner', async () => {
-    const { id } = (await addTown(1).expect(201)).body;
-    await api().get('/api/locations').expect(200);
-    await api().get(`/api/locations/${id}/weather`).expect(200);
+describe('the command for featured cities', () => {
+  const run = (...args: string[]) => featuredCommand(featured(), args);
 
-    await api().get('/api/owner').set(OWNER).expect(204);
-    for (const wrong of [{}, { Authorization: 'Bearer wrong' }, { Authorization: PASSWORD }]) {
-      await api().get('/api/owner').set(wrong).expect(401);
-      await api().post('/api/locations').set(wrong).send({ query: 'Town 2' }).expect(401);
-      await api().delete(`/api/locations/${id}`).set(wrong).expect(401);
-      await api().post(`/api/locations/${id}/restore`).set(wrong).expect(401);
-    }
-    expect((await api().get('/api/locations')).body).toHaveLength(1);
+  test('adds, lists and removes', async () => {
+    expect(await run('list')).toBe('No featured cities.');
+    expect(await run('add', ' Town 1 ')).toBe('Added Town 1.');
+    await run('add', 'Town 2', '2');
+    expect(await run('list')).toBe('1  Town 1\n2  Town 2');
+    expect(await run('remove', 'town 1')).toBe('Removed Town 1.');
+    expect(await run('remove', '2')).toBe('Removed Town 2.');
+    expect(await run('list')).toBe('No featured cities.');
   });
 
-  test('cannot be changed by anyone when no password is set', async () => {
-    await app.close();
-    vi.stubEnv('OWNER_PASSWORD', '');
-    await start();
-    await addTown(1).expect(403);
-    await api().get('/api/owner').set({ Authorization: 'Bearer ' }).expect(403);
+  test('explains what is wrong', async () => {
+    await expect(run()).rejects.toThrow('npm run featured');
+    await expect(run('add', ' ')).rejects.toThrow('npm run featured');
+    await expect(run('add', 'New', 'York')).rejects.toThrow('quotes');
+    await expect(run('remove', 'Town 1')).rejects.toThrow('isn’t a featured city');
   });
 
-  test('are at most 20, also after an undo', async () => {
-    // The owner can make 20 changes a minute, so the clock moves on after these.
-    for (let id = 1; id <= 20; id++) await addTown(id).expect(201);
-    at(2);
-    const { body } = await addTown(21).expect(409);
-    expect(body.message).toContain('full at 20');
-    const first = (await api().get('/api/locations')).body[0].id;
-    await api().delete(`/api/locations/${first}`).set(OWNER).expect(204);
-    await addTown(21).expect(201);
-    await api().post(`/api/locations/${first}/restore`).set(OWNER).expect(409);
-  });
-
-  test('password guesses are limited', async () => {
-    const guess = () => api().get('/api/owner').set({ Authorization: 'Bearer guess' });
-    for (let i = 0; i < 20; i++) await guess().expect(401);
-    await guess().expect(429);
+  test('stops at 20 cities', async () => {
+    for (let id = 1; id <= 20; id++) await addTown(id);
+    await expect(run('add', 'Town 21')).rejects.toThrow('full at 20');
   });
 });
 
@@ -169,7 +152,6 @@ test('refuses requests that skip the proxy', async () => {
 });
 
 test('refuses unsafe settings', () => {
-  expect(() => readAccessSettings({ OWNER_PASSWORD: 'short' })).toThrow('at least 12');
   expect(() => readAccessSettings({ VISITOR_IP_HEADER: 'x-real-ip' })).toThrow('ORIGIN_SECRET');
   expect(readAccessSettings({})).toEqual({});
 });
@@ -226,7 +208,7 @@ describe('the budget for Open-Meteo calls', () => {
   });
 
   test('answers 503 when it is spent, or an older copy when there is one', async () => {
-    const { id } = (await addTown(1)).body;
+    const { id } = await addTown(1);
     await api().get(`/api/locations/${id}/weather`).expect(200);
     await weatherAt(50).expect(200);
     at(20);

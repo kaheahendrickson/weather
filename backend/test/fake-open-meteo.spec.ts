@@ -10,6 +10,7 @@ import { App } from 'supertest/types.js';
 import { createFake } from '../../fake-open-meteo/server.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { LocationsService } from '../src/locations/locations.service.js';
 import { readSettings } from '../src/open-meteo/settings.js';
 
 let fake: Server;
@@ -26,8 +27,8 @@ async function start(cacheSeconds: string) {
 const api = () => request(app.getHttpServer());
 const control = (body: object) =>
   fetch(`${fakeUrl}/control`, { method: 'PATCH', body: JSON.stringify(body) });
-const add = async (query: string) =>
-  `/api/locations/${(await api().post('/api/locations').set('Authorization', 'Bearer test-owner-password').send({ query }).expect(201)).body.id}/weather`;
+const add = async (name: string) =>
+  `/api/locations/${(await app.get(LocationsService).add(name)).added.id}/weather`;
 
 beforeEach(async () => {
   Logger.overrideLogger(false);
@@ -36,7 +37,6 @@ beforeEach(async () => {
   fakeUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
   vi.stubEnv('OPEN_METEO_URL', fakeUrl);
   vi.stubEnv('WEATHER_DB', ':memory:');
-  vi.stubEnv('OWNER_PASSWORD', 'test-owner-password');
 });
 
 afterEach(async () => {

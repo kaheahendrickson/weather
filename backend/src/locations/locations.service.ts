@@ -1,8 +1,8 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Coordinates, OpenMeteoService, round } from '../open-meteo/open-meteo.service.js';
 import { readSettings } from '../open-meteo/settings.js';
+import { Place } from '../open-meteo/place.js';
 import { Weather } from '../open-meteo/weather.js';
-import { AddLocationDto } from './add-location.dto.js';
 import { Location } from './location.js';
 import { LocationsRepository } from './locations.repository.js';
 
@@ -21,38 +21,26 @@ export class LocationsService {
     return this.locations.findAll();
   }
 
-  async add({ query, placeId }: AddLocationDto): Promise<Location> {
+  /** Saves the best match, or the one with the given id. Also returns the other matches. */
+  async add(name: string, placeId?: number): Promise<{ added: Location; others: Place[] }> {
     this.checkRoom();
-    const matches = await this.openMeteo.search(query);
+    const matches = await this.openMeteo.search(name);
     const place =
       placeId === undefined
         ? matches[0]
         : matches.find((match) => match.placeId === placeId);
-    if (!place) {
-      throw new NotFoundException(`No city matches “${query}”. Check the spelling.`);
-    }
+    if (!place) throw new NotFoundException(`No city matches “${name}”. Check the spelling.`);
 
-    // Checked again, because other cities may have been added during the search.
-    this.checkRoom();
-    const saved = this.locations.add(place);
-    if (!saved) {
+    const added = this.locations.add(place);
+    if (!added) {
       const label = [place.name, place.region, place.country].filter(Boolean).join(', ');
-      throw new ConflictException(`${label} is already on your list.`);
+      throw new ConflictException(`${label} is already a featured city.`);
     }
-    return saved;
+    return { added, others: matches.filter((match) => match !== place) };
   }
 
   remove(id: number): void {
     if (!this.locations.remove(id)) throw this.notSaved();
-  }
-
-  restore(id: number): Location {
-    this.checkRoom();
-    const restored = this.locations.restore(id);
-    if (!restored) {
-      throw new NotFoundException('That city can’t be brought back. Add it again.');
-    }
-    return restored;
   }
 
   async weather(id: number): Promise<Weather> {
@@ -81,6 +69,6 @@ export class LocationsService {
   }
 
   private notSaved() {
-    return new NotFoundException('That city isn’t on your list.');
+    return new NotFoundException('That city isn’t featured.');
   }
 }

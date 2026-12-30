@@ -6,6 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 export class Database extends DatabaseSync implements OnModuleDestroy {
   constructor() {
     super(process.env.WEATHER_DB ?? 'weather.db');
+    // `npm run featured` may write at the same moment as the backend.
+    this.exec('PRAGMA busy_timeout = 5000');
   }
 
   onModuleDestroy() {

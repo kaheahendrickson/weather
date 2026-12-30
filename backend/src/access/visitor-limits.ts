@@ -34,6 +34,3 @@ export const ANY_PLACE_LIMIT = Throttle({
   hour: { limit: 600, ttl: HOUR },
   day: { limit: 1_000, ttl: DAY },
 });
-
-/** Also slows down password guessing. */
-export const OWNER_LIMIT = Throttle({ minute: { limit: 20, ttl: MINUTE } });

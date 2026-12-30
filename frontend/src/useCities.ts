@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  addFeatured,
-  ApiError,
-  checkPassword,
   getFeaturedWeather,
   getWeather,
   listFeatured,
-  removeFeatured,
-  restoreFeatured,
   searchCities,
   type FeaturedCity,
   type Place,
@@ -34,20 +29,17 @@ export interface Toast {
 }
 
 const TOAST_MS = 10_000
-// Kept until the tab closes.
-const PASSWORD_KEY = 'weather-owner'
 
 const isFeatured = (place: Place | FeaturedCity): place is FeaturedCity => 'id' in place
 
 /**
- * The featured cities, which everyone sees and only the owner changes, and the visitor's own,
- * which stay in this browser. A signed-in owner works on the featured cities instead.
+ * The featured cities, which everyone sees and nobody changes here, and the visitor's own,
+ * which stay in this browser.
  */
 export function useCities() {
   const [featured, setFeatured] = useState<FeaturedCity[] | null>(null)
   const [featuredFailed, setFeaturedFailed] = useState(false)
   const [own, setOwn] = useState<Place[]>(readOwnCities)
-  const [password, setPassword] = useState(() => sessionStorage.getItem(PASSWORD_KEY))
   const [weather, setWeather] = useState<Record<number, WeatherState>>({})
   const [toast, setToast] = useState<Toast | null>(null)
 
@@ -85,9 +77,9 @@ export function useCities() {
 
   useEffect(() => watchOwnCities(() => setOwn(readOwnCities())), [])
 
-  // A city the owner featured later is shown once, as a featured one.
+  // A city that is featured later is shown once, as a featured one.
   const featuredIds = new Set(featured?.map((place) => place.placeId))
-  const visibleOwn = password ? [] : own.filter((place) => !featuredIds.has(place.placeId))
+  const visibleOwn = own.filter((place) => !featuredIds.has(place.placeId))
   // Wait for the featured cities, so a city in both lists isn't loaded twice.
   const ready = featured !== null || featuredFailed
   const shown = ready ? [...visibleOwn, ...(featured ?? [])] : []
@@ -105,26 +97,8 @@ export function useCities() {
     setOwn(next)
   }
 
-  /** A changed password signs the owner out. */
-  async function asOwner<T>(action: (password: string) => Promise<T>): Promise<T> {
-    try {
-      return await action(password!)
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        signOut()
-        throw new Error('You’ve been signed out. Sign in again.')
-      }
-      throw error
-    }
-  }
-
   /** Rejects with a message for the user when the city can't be added. */
   async function add(query: string, picked?: Place) {
-    if (password) {
-      const added = await asOwner((secret) => addFeatured(secret, query, picked?.placeId))
-      setFeatured((all) => [...(all ?? []), added])
-      return
-    }
     const place = picked ?? (await searchCities(query))[0]
     if (!place) throw new Error(`No city matches “${query}”. Check the spelling.`)
     changeOwn((places) => {
@@ -165,48 +139,6 @@ export function useCities() {
     setToast({ message: `${place.name} removed`, undo })
   }
 
-  async function removeFromFeatured({ id, name }: FeaturedCity) {
-    try {
-      await asOwner((secret) => removeFeatured(secret, id))
-    } catch (error) {
-      // A 404 means it's already gone, for example removed in another tab.
-      if (!(error instanceof ApiError && error.status === 404)) {
-        setToast({
-          message:
-            error instanceof ApiError
-              ? `${name} wasn’t removed. Try again in a minute.`
-              : errorMessage(error),
-        })
-        return
-      }
-    }
-    setFeatured((all) => all?.filter((city) => city.id !== id) ?? null)
-    setToast({ message: `${name} removed`, undo: () => void restore(id) })
-  }
-
-  async function restore(id: number) {
-    setToast(null)
-    try {
-      const restored = await asOwner((secret) => restoreFeatured(secret, id))
-      // Ids follow the order cities were added in, which is the order of the list.
-      setFeatured((all) => [...(all ?? []), restored].sort((a, b) => a.id - b.id))
-    } catch (error) {
-      setToast({ message: errorMessage(error) })
-    }
-  }
-
-  /** Rejects with a message for the user when the password is wrong. */
-  async function signIn(given: string) {
-    await checkPassword(given)
-    sessionStorage.setItem(PASSWORD_KEY, given)
-    setPassword(given)
-  }
-
-  function signOut() {
-    sessionStorage.removeItem(PASSWORD_KEY)
-    setPassword(null)
-  }
-
   const withWeather = (place: Place | FeaturedCity): City => ({
     place,
     weather: weather[place.placeId] ?? { loading: true },
@@ -232,13 +164,8 @@ export function useCities() {
     loadWeather,
     refresh: () => shown.forEach((place) => void loadWeather(place)),
     add,
-    /** Undefined when this visitor can't remove the city. */
-    remover: (place: Place | FeaturedCity) => {
-      if (!isFeatured(place)) return () => removeOwn(place)
-      return password ? () => void removeFromFeatured(place) : undefined
-    },
-    isOwner: password !== null,
-    signIn,
-    signOut,
+    /** Undefined for a featured city, which visitors can't remove. */
+    remover: (place: Place | FeaturedCity) =>
+      isFeatured(place) ? undefined : () => removeOwn(place),
   }
 }

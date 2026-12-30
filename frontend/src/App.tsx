@@ -5,7 +5,6 @@ import { AddCity } from './AddCity'
 import { CityCard } from './CityCard'
 import { CityRow } from './CityRow'
 import { clockTime, type Unit } from './format'
-import { OwnerSignIn } from './OwnerSignIn'
 import { PhoneAddCity } from './PhoneAddCity'
 import { useCities, type Toast } from './useCities'
 
@@ -77,11 +76,6 @@ export default function App() {
       Add city
     </button>
   )
-  const footer = (
-    <Footer>
-      <OwnerSignIn isOwner={app.isOwner} onSignIn={app.signIn} onSignOut={app.signOut} />
-    </Footer>
-  )
 
   const listError = app.featuredFailed && (
     <Message
@@ -105,15 +99,12 @@ export default function App() {
   let content: ReactNode = null
   if (app.ready && !hasCities && !listError) {
     content = (
-      <>
-        <Message
-          icon={<MapPinIcon className="icon icon-lg" />}
-          text="Add a city to see its weather now and for the next few days."
-        >
-          {phone ? addButton : addForm}
-        </Message>
-        {footer}
-      </>
+      <Message
+        icon={<MapPinIcon className="icon icon-lg" />}
+        text="Add a city to see its weather now and for the next few days."
+      >
+        {phone ? addButton : addForm}
+      </Message>
     )
   } else if (app.ready) {
     content = (
@@ -146,7 +137,7 @@ export default function App() {
         ))}
         {listError}
         {!hasCities && (phone ? addButton : <div className="w-head">{addForm}</div>)}
-        {footer}
+        <Credit />
       </>
     )
   }
@@ -254,14 +245,11 @@ const Spinner = () => (
 )
 
 /** Open-Meteo's license asks for a visible credit. */
-const Footer = ({ children }: { children: ReactNode }) => (
-  <footer className="w-credit tertiary detail">
-    <span>
-      Weather data by{' '}
-      <a className="link" href="https://open-meteo.com/">
-        Open-Meteo.com
-      </a>
-    </span>
-    {children}
-  </footer>
+const Credit = () => (
+  <p className="w-credit tertiary detail">
+    Weather data by{' '}
+    <a className="link" href="https://open-meteo.com/">
+      Open-Meteo.com
+    </a>
+  </p>
 )
